@@ -202,7 +202,11 @@ function startDemo(){
   $("#kds").hidden=false;$("#demo").hidden=false;status("Modo prueba");
   let puente=false;
   const conectar=()=>{if(puente||!sis())return false;puente=true;$("#demo").firstChild.textContent="Modo prueba: aquí llegan las comandas del sistema de prueba.";$("#fake").hidden=true;first=true;merge(deSis());return true};
-  addEventListener("storage",e=>{if(e.key===SKEY&&(puente||conectar()))merge(deSis())});
+  let ult="";
+  const revisar=()=>{let r="";try{r=localStorage.getItem(SKEY)||""}catch(e){}if(r===ult)return;ult=r;if(puente||conectar())merge(deSis())};
+  addEventListener("storage",e=>{if(e.key===SKEY)revisar()});
+  setInterval(revisar,1500); // respaldo por si el navegador no avisa entre pestañas
+  addEventListener("focus",revisar);
   if(conectar())return;
   let saved=[];try{saved=JSON.parse(localStorage.getItem("pico-cocina-demo")||"[]")}catch(e){}
   first=true;merge(Array.isArray(saved)?saved.filter(x=>x&&ACT.includes(x.estado)):[]);

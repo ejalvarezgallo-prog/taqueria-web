@@ -188,7 +188,8 @@ function Demo() {
   try { s = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
   if (!s || !s.productos) { s = semilla(); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
   const subs = [];
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} subs.forEach(f => setTimeout(f, 50)); };
+  let ult = "";
+  const save = () => { try { ult = JSON.stringify(s); localStorage.setItem(KEY, ult); } catch (e) {} subs.forEach(f => setTimeout(f, 50)); };
   const id = () => s.seq++;
   const cp = x => JSON.parse(JSON.stringify(x));
   const now = () => new Date().toISOString();
@@ -223,10 +224,15 @@ function Demo() {
     s.ventas.push(v); descontar(v); return v;
   }
   // la cocina de prueba (/cocina/?demo, otra pestaña) cambia los estados: recargar
-  addEventListener("storage", e => {
-    if (e.key !== KEY || !e.newValue) return;
-    try { const n = JSON.parse(e.newValue); if (n && n.productos) { s = n; subs.forEach(f => setTimeout(f, 50)); } } catch (x) {}
-  });
+  try { ult = localStorage.getItem(KEY) || ""; } catch (e) {}
+  const revisar = () => {
+    let r = ""; try { r = localStorage.getItem(KEY) || ""; } catch (e) { return; }
+    if (!r || r === ult) return; ult = r;
+    try { const n = JSON.parse(r); if (n && n.productos) { s = n; subs.forEach(f => setTimeout(f, 50)); } } catch (x) {}
+  };
+  addEventListener("storage", e => { if (e.key === KEY) revisar(); });
+  setInterval(revisar, 1500); // respaldo por si el navegador no avisa entre pestañas
+  addEventListener("focus", revisar);
 
   return {
     demo: true,
