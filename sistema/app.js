@@ -23,7 +23,7 @@ function msg(t, bad) { const m = $("#msg"); m.textContent = t; m.className = "ms
 function falla(e) {
   console.error(e);
   const t = String(e && (e.message || e.details) || e);
-  if (/sin_caja/.test(t)) return msg("Primero abre la caja (pestaña Caja).", true);
+  if (/sin_caja/.test(t)) { CAJA = null; pintarCaja(); return pedirCaja(); }
   if (/ya_cobrada/.test(t)) return msg("Esa comanda ya estaba cobrada.", true);
   if (/duplicate|ya existe/i.test(t)) return msg("Ya existe uno con ese nombre.", true);
   if (/Failed to fetch|NetworkError/i.test(t)) return msg("Sin conexión. Revisa el internet e intenta otra vez.", true);
@@ -95,7 +95,7 @@ async function refrescar() {
 }
 function pintarCaja() {
   const p = $("#cajaPill");
-  p.textContent = CAJA ? "Caja abierta" : "Caja cerrada";
+  p.textContent = CAJA ? "Caja abierta" : "Caja cerrada · Abrir";
   p.className = "caja " + (CAJA ? "on" : "off");
 }
 function pintarLow() {
@@ -191,7 +191,6 @@ async function enviar(yCobrar) {
   if (!cart.length) return msg("Agrega al menos un plato.", true);
   const mesa = $("#mesa").value.trim();
   if (tipo === "mesa" && !/^\d{1,3}$/.test(mesa)) { $("#mesa").focus(); return msg("Escribe el número de mesa.", true); }
-  if (yCobrar && !CAJA) return msg("Primero abre la caja (pestaña Caja).", true);
   const bs = [$("#enviar"), $("#enviarCobrar")]; bs.forEach(b => b.disabled = true);
   try {
     const id = await DB.crearPedido(tipo, mesa, $("#nombre").value.trim(), cart.map(c => ({ n: c.n, o: c.o, nt: c.nt, q: c.q, p: c.p })));
@@ -250,7 +249,7 @@ document.addEventListener("click", e => {
 
 // ---- cobro ----
 function cobrar(v) {
-  if (!CAJA) return msg("Primero abre la caja (pestaña Caja).", true);
+  if (!CAJA) return pedirCaja(() => cobrar(v));
   const w = ventana(`<form>
     <h2>Cobrar · ${esc(donde(v))}</h2>
     <div class="big">${$$(v.total)}</div>
@@ -332,6 +331,25 @@ function imprimirTicket(v) {
 // ============================================================
 //  CAJA
 // ============================================================
+// Abrir caja desde cualquier lado (botón de arriba o al intentar cobrar).
+function pedirCaja(luego) {
+  const w = ventana(`<form><h2>Abrir caja</h2>
+    <p class="muted" style="margin:0">${luego ? "Para cobrar primero hay que abrir la caja. " : ""}Escribe el efectivo con el que empiezas para dar cambio (puede ser 0).</p>
+    <label>Fondo inicial<input id="fondoD" inputmode="decimal" placeholder="20,00"></label>
+    <button class="btn g">Abrir caja${luego ? " y cobrar" : ""}</button></form>`);
+  const f = w.querySelector("#fondoD"); setTimeout(() => f.focus(), 50);
+  w.querySelector("form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const v = f.value.trim() === "" ? 0 : num(f.value);
+    if (isNaN(v) || v < 0) return msg("Escribe el fondo en dólares, por ejemplo 20.", true);
+    try {
+      CAJA = await DB.abrirCaja(r2(v)); pintarCaja(); cerrar(); msg("Caja abierta.");
+      if (tab === "caja") vCaja();
+      if (luego) luego();
+    } catch (x) { falla(x); }
+  });
+}
+$("#cajaPill").addEventListener("click", () => { if (CAJA) irA("caja"); else pedirCaja(); });
 function resumenCaja(caja, d) {
   const ventas = d.ventas.filter(v => !v.anulada);
   const porMet = {};
@@ -350,9 +368,9 @@ async function vCaja() {
     ${hist.filter(c => c.cerrada).map(c => { const d = r2(c.contado - c.esperado); return `<tr><td>${fechaHora(c.abierta)}</td><td>${hora(c.cerrada)}<div class="muted" style="font-size:12px">${esc(c.cerro)}</div></td><td class="n">${$$(c.fondo)}</td><td class="n">${$$(c.esperado)}</td><td class="n">${$$(c.contado)}</td><td class="n" style="color:${Math.abs(d) < 0.005 ? "var(--ok)" : "var(--red)"};font-weight:700">${d > 0 ? "+" : ""}${$$(d)}</td><td><button class="btn o s" data-vercaja="${c.id}">Ver</button></td></tr>`; }).join("") || '<tr><td colspan=7 class="muted">Todavía no hay cierres.</td></tr>'}</table></div></div>`;
   if (!CAJA) {
     el.innerHTML = `<div class="card" style="max-width:520px"><h2>La caja está cerrada</h2><p class="muted">Ábrela al empezar el día con el efectivo que hay para dar cambio. Sin caja abierta no se puede cobrar.</p>
-      <form id="fAbrir" class="row"><label class="grow">Fondo inicial (efectivo)<input id="fondo" inputmode="decimal" placeholder="20,00" required></label><button class="btn g" style="align-self:flex-end">Abrir caja</button></form></div>${histHtml}`;
+      <form id="fAbrir" class="row"><label class="grow">Fondo inicial (efectivo)<input id="fondo" inputmode="decimal" placeholder="20,00"></label><button class="btn g" style="align-self:flex-end">Abrir caja</button></form></div>${histHtml}`;
     $("#fAbrir").addEventListener("submit", async e => {
-      e.preventDefault(); const f = num($("#fondo").value);
+      e.preventDefault(); const f = $("#fondo").value.trim() === "" ? 0 : num($("#fondo").value);
       if (isNaN(f) || f < 0) return msg("Escribe el fondo en dólares.", true);
       try { CAJA = await DB.abrirCaja(r2(f)); pintarCaja(); msg("Caja abierta."); vCaja(); } catch (x) { falla(x); }
     });
