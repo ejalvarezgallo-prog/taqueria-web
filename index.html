@@ -169,6 +169,7 @@ h1,h2,h3{font-family:"Alfa Slab One",Georgia,serif;font-weight:400;line-height:1
 </g></symbol></defs></svg>
 
 <script src="cocina/config.js"></script>
+<script src="pago.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 {
@@ -247,8 +248,8 @@ function openCart(){
  ${cart.length?`<div class="tot"><span>Total</span><span>${$$(tot)}</span></div>
  <label for="m">Número de mesa</label><input id="m" inputmode="numeric" maxlength="3" value="${esc(mesa)}" placeholder="Viene en tu mesa">
  <label for="nm">Tu nombre (opcional)</label><input id="nm" autocomplete="given-name" placeholder="Ej. Andrea">
- <a class="big red" id="send" href="#">Enviar pedido a la cocina</a>
- <p class="hint">Tu pedido llega directo a la pantalla de la cocina y aquí ves cómo va. Pagas al final en tu mesa.</p>`:`<button type="button" class="big" data-close style="width:100%;margin-top:12px">Ver el menú</button>`}</div>`);
+ <a class="big red" id="send" href="#">${pagoOn?"Pagar "+$$(tot)+" y enviar a la cocina":"Enviar pedido a la cocina"}</a>
+ <p class="hint">${pagoOn?"Pagas aquí mismo con tarjeta (Visa, Mastercard, Diners o Discover) o con tu saldo Payphone. Tu pedido entra a la cocina en cuanto se confirma el pago.":"Tu pedido llega directo a la pantalla de la cocina y aquí ves cómo va. Pagas al final en tu mesa."}</p>`:`<button type="button" class="big" data-close style="width:100%;margin-top:12px">Ver el menú</button>`}</div>`);
  updSend();
 }
 function msg(){
@@ -274,6 +275,7 @@ document.addEventListener("click",e=>{
  if(t.closest("#send")&&!mesa){e.preventDefault();const m=$("#m");m.focus();m.style.borderColor="#c8102e";return}
  if(t.closest("#send")){e.preventDefault();sendDb();return}
  if(t.closest("#retry")){sendDb();return}
+ if(t.closest("#verCart")){openCart();return}
  if(el=t.closest("[data-adv]")){advance(el.dataset.adv,el.dataset.to);return}
 });
 document.addEventListener("input",e=>{if(e.target.id==="m"){mesa=e.target.value.replace(/\D/g,"").slice(0,3);setMesa()}updSend()});
@@ -283,7 +285,7 @@ function obs(){io.disconnect();document.querySelectorAll(".sec").forEach(s=>io.o
 drawList();obs();
 setMesa();
 // ---- pedidos en línea (cocina) ----
-let db=null,unsubO=null,sending=false;
+let db=null,unsubO=null,sending=false,pagoOn=false;
 const ST=["nuevo","preparando","listo","entregado"];
 async function sendDb(){
  if(sending||!cart.length)return;sending=true;
@@ -291,15 +293,31 @@ async function sendDb(){
  const nm=(($("#nm")||{}).value||"").trim().slice(0,40);
  const order={mesa:mesa,nombre:nm,items:cart.map(c=>({n:c.n,o:c.o||"",nt:c.nt||"",q:c.q,p:c.p})),total:Math.round(cart.reduce((s,c)=>s+c.p*c.q,0)*100)/100,estado:"nuevo",t:Date.now()};
  try{
+  if(window.PicoPago)pagoOn=await PicoPago.activo();
+  if(pagoOn){ // primero se paga; la cocina lo recibe cuando el servidor confirma el pago
+   if(btn)btn.textContent="Abriendo el pago…";
+   await PicoPago.iniciar({origen:"menu",tipo:"mesa",mesa:mesa,nombre:nm,items:order.items.map(({n,o,nt,q})=>({n,o,nt,q}))},{order,cart:cart.slice()});
+  }
   if(sb){const {data,error}=await sb.from("pedidos").insert({mesa:order.mesa,nombre:order.nombre,items:order.items,total:order.total,estado:"nuevo"}).select("id").single();if(error)throw error;sending=false;cart.length=0;refresh();track(sbWatch(data.id),order)}
   else{const d=db||await ready;db=d;if(!d)throw 0;const ref=d.collection("pedidos").doc();await ref.set(order);sending=false;cart.length=0;refresh();track(cb=>ref.onSnapshot(x=>{if(x.exists)cb(String(x.data().estado))},()=>{}),order)}}
- catch(err){sending=false;if(btn)btn.textContent="Enviar pedido a la cocina";openSheet(`<div class="cart"><h2>No se pudo enviar</h2>${pico("Uy, no logré conectar con la cocina. Revisa tu internet y vuelve a intentar, o avísale al mesero.")}<button type="button" class="big red" id="retry" style="width:100%">Intentar de nuevo</button></div>`)}
+ catch(err){sending=false;if(btn)btn.textContent="Enviar pedido a la cocina";openSheet(`<div class="cart"><h2>${pagoOn?"No se pudo abrir el pago":"No se pudo enviar"}</h2>${pico(pagoOn?"Uy, no logré abrir la página de pago. No se te cobró nada. Revisa tu internet y vuelve a intentar, o avísale al mesero.":"Uy, no logré conectar con la cocina. Revisa tu internet y vuelve a intentar, o avísale al mesero.")}<button type="button" class="big red" id="retry" style="width:100%">Intentar de nuevo</button></div>`)}
 }
 const cfg=window.PICO_CONFIG||{};
 const sb=(cfg.supabaseUrl&&cfg.supabaseAnonKey&&window.supabase)?window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey):null;
 function sbWatch(id){return cb=>{const ch=sb.channel("pedido-"+id).on("postgres_changes",{event:"UPDATE",schema:"public",table:"pedidos",filter:"id=eq."+id},p=>cb(String(p.new.estado))).subscribe();
  const poll=setInterval(async()=>{const {data}=await sb.from("pedidos").select("estado").eq("id",id).maybeSingle();if(data)cb(String(data.estado))},20000);
  return()=>{clearInterval(poll);sb.removeChannel(ch)}}}
+if(window.PicoPago)PicoPago.activo().then(v=>{pagoOn=v});
+// ---- regreso desde la página de pago ----
+setTimeout(()=>{
+ const v=window.PicoPago&&PicoPago.retorno();if(!v)return;
+ const p=v.pend&&v.pend.extra;
+ if(v.estado==="ok"&&sb&&p){track(sbWatch(v.pedido),p.order);return}
+ if(v.estado==="ok"){openSheet(`<div class="cart"><h2>¡Pago recibido!</h2>${pico("¡Gracias, compa! Tu pedido ya está en la cocina.")}<button type="button" class="big" data-close style="width:100%;margin-top:14px">Pedir algo más</button></div>`);return}
+ if(v.estado==="revisar"){openSheet(`<div class="cart"><h2>Pago recibido, falta avisar</h2>${pico("Tu pago sí entró, pero no logré avisarle a la cocina. Muéstrale este código al mesero:")}<p style="font-size:28px;font-weight:800;text-align:center;letter-spacing:2px">${esc(String(v.pedido).slice(0,8).toUpperCase())}</p></div>`);return}
+ if(p&&Array.isArray(p.cart)&&!cart.length){p.cart.forEach(c=>{if(D[c.k]&&D[c.k].n===c.n)cart.push(c)});refresh()}
+ openSheet(`<div class="cart"><h2>El pago no pasó</h2>${pico("No se te cobró nada y tu pedido todavía no llega a la cocina. Tu pedido sigue guardado para intentarlo otra vez.")}<button type="button" class="big red" id="verCart" style="width:100%;margin-top:14px">Volver a mi pedido</button></div>`);
+},0);
 function track(watch,order){
  const lines=order.items.map(c=>`${c.q} × ${esc(c.n)}${c.o?` (${esc(c.o)})`:""}`).join("<br>");
  const draw=est=>{const i=Math.max(0,ST.indexOf(est));const L=[["Pedido recibido","La cocina ya lo tiene"],["Preparando","Tus tacos ya están en el comal"],["¡Listo!","Va en camino a tu mesa"]];
