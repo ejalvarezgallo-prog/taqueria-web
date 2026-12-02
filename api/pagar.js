@@ -6,7 +6,11 @@ const txt = (v, max) => String(v ?? "").trim().slice(0, max);
 
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
-  if (req.method === "GET") return res.status(200).json({ activo: configurado() });
+  if (req.method === "GET") {
+    let platos = 0;
+    try { platos = Object.keys(precios()).length; } catch (e) { console.error(e); }
+    return res.status(200).json({ activo: configurado() && platos > 0, platos });
+  }
   if (req.method !== "POST") return res.status(405).json({ error: "metodo" });
   if (!configurado()) return res.status(503).json({ error: "sin_configurar" });
 
