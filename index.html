@@ -1,0 +1,342 @@
+<title>Menú El Pico de Gallo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Work+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion, but a tool: the table menu you scan with your phone
+   IDEA the shop's printed menu turned into a phone app; each plate opens like a photo card "así llega a tu mesa"
+   PICTURE the real plate photo, large, on the logo yellow, in the dish sheet
+   COLOUR yellow #ffc928, green #0f5a2f, red #c8102e, warm cream and brown ink
+   TYPE Alfa Slab One + Work Sans
+   LAYOUT phone column (max 560px): top bar with table, category chips, dish rows, cart bar; sheets slide up */
+:root{color-scheme:light dark;--bg:light-dark(#fffaf0,#1a120c);--ink:light-dark(#2b1a10,#fbefe0);--soft:light-dark(#6d5443,#cdb8a3);--card:light-dark(#ffffff,#26190f);--line:light-dark(#ecdcc6,#3d2a1c);--yel:#ffc928;--tint:light-dark(#fff1c2,#3a2c10);--grn:#0f5a2f;--red:light-dark(#c8102e,#ff5a6e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--grn);color:var(--ink);font:16px/1.5 "Work Sans",system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:"Alfa Slab One",Georgia,serif;font-weight:400;line-height:1.08;margin:0}
+.app{height:100%;max-width:560px;margin:0 auto;background:var(--bg);display:flex;flex-direction:column;position:relative;overflow:hidden}
+.top{background:var(--grn);color:#fff;padding:calc(10px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+.brand{display:flex;align-items:center;gap:10px}
+.brand img{width:46px;height:46px}
+.brand h1{font-size:19px;flex:1}
+.brand small{display:block;font:600 13px "Work Sans";opacity:.85}
+.mesa{border:2px solid var(--yel);background:transparent;color:var(--yel);border-radius:999px;padding:6px 12px;font:700 14px "Work Sans";cursor:pointer;white-space:nowrap}
+.cats{display:flex;gap:8px;overflow-x:auto;padding:12px 0;scrollbar-width:none}
+.cats button{flex:none;border:1.5px solid #ffffff66;background:transparent;color:#fff;border-radius:999px;padding:7px 14px;font:600 14px "Work Sans";cursor:pointer}
+.cats button[aria-pressed=true]{background:var(--yel);border-color:var(--yel);color:#2b1a10}
+.list{flex:1;overflow-y:auto;padding:16px max(16px,env(safe-area-inset-left,0px)) 110px}
+.sec{scroll-margin-top:8px;margin-bottom:22px}
+.sec h2{font-size:24px;margin:4px 0 10px}
+.dish{display:flex;gap:14px;align-items:center;width:100%;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:10px;margin-bottom:10px;color:inherit;font:inherit;cursor:pointer}
+.dish:active{transform:scale(.985)}
+.thumb{width:96px;height:84px;flex:none;border-radius:12px;background:var(--tint);display:grid;place-items:center;overflow:hidden}
+.thumb img{max-width:92%;max-height:92%;object-fit:contain}
+.thumb.no img{width:46px;opacity:.5}
+.dish .t{flex:1}
+.dish b{display:block;font-size:16px;line-height:1.25}
+.dish span{display:block;color:var(--soft);font-size:14px;line-height:1.35;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dish .pr{font:17px "Alfa Slab One",serif;color:var(--red);white-space:nowrap;align-self:flex-start;margin-top:4px}
+.dish .qn{background:var(--grn);color:#fff;border-radius:999px;font-size:13px;font-weight:700;padding:1px 8px;margin-left:6px;vertical-align:2px}
+.cartbar{position:absolute;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));background:var(--red);color:#fff;border:0;border-radius:16px;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;font:700 16px "Work Sans";cursor:pointer;box-shadow:0 6px 18px #0000003a;transform:translateY(160%);transition:transform .25s}
+:root .cartbar{background:#c8102e}
+.cartbar.on{transform:none}
+.cartbar b{font:20px "Alfa Slab One",serif}
+.cartbar.bump b{animation:pop .35s}
+@keyframes pop{50%{transform:scale(1.25)}}
+.scrim{position:absolute;inset:0;background:#0008;opacity:0;pointer-events:none;transition:opacity .25s;z-index:9}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:10;background:var(--bg);border-radius:22px 22px 0 0;max-height:94%;overflow-y:auto;transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+.sheet.on{transform:none}
+.close{position:sticky;top:10px;display:block;margin:10px 10px -50px auto;width:40px;height:40px;border-radius:50%;border:0;background:#2b1a10cc;color:#fff;font:700 20px "Work Sans";cursor:pointer;z-index:2}
+.hero{background:var(--yel);height:min(48vh,360px);display:grid;place-items:center;position:relative;border-radius:22px 22px 0 0}
+.hero img{max-width:88%;max-height:86%;object-fit:contain;filter:drop-shadow(0 14px 14px #6b3d0044)}
+.hero .lbl{position:absolute;left:14px;bottom:12px;background:#2b1a10;color:#ffc928;border-radius:999px;padding:5px 12px;font-weight:700;font-size:13px}
+.hero.no{height:200px}
+.hero.no img{width:120px;opacity:.6}
+.hero.no .lbl{background:#2b1a10aa;color:#fff}
+.body{padding:18px 18px 0}
+.body .row1{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.body h2{font-size:28px}
+.body .pr{font:24px "Alfa Slab One",serif;color:var(--red);white-space:nowrap}
+.body p{color:var(--soft);margin:8px 0 0}
+.lleva{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.lleva span{background:var(--tint);border-radius:8px;padding:3px 10px;font-size:14px;font-weight:600}
+.opt h3{font:700 15px "Work Sans";margin:18px 0 8px}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pills button{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;font:600 15px "Work Sans";cursor:pointer;min-height:40px}
+.pills button[aria-pressed=true]{background:var(--grn);border-color:var(--grn);color:#fff}
+.note{width:100%;font:16px "Work Sans";padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);margin-top:6px}
+.addrow{display:flex;gap:12px;align-items:center;margin-top:18px}
+.step{display:flex;align-items:center;gap:4px;border:2px solid var(--line);border-radius:999px;padding:3px}
+.step button{width:40px;height:40px;border-radius:50%;border:0;background:var(--tint);color:var(--ink);font:700 20px "Work Sans";cursor:pointer}
+.step output{min-width:2ch;text-align:center;font-weight:700;font-size:18px}
+.big{flex:1;min-height:52px;border:0;border-radius:14px;background:var(--grn);color:#fff;font:700 17px "Work Sans";cursor:pointer;padding:0 16px}
+.big.red{background:#c8102e}
+.cart{padding:20px 18px 0}
+.cart h2{font-size:28px;margin-bottom:6px}
+.line{display:flex;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.line .t{flex:1}
+.line .t small{display:block;color:var(--soft)}
+.line .p{font-weight:700;white-space:nowrap}
+.tot{display:flex;justify-content:space-between;font:24px "Alfa Slab One",serif;margin:14px 0}
+.cart label{display:block;font-weight:700;margin:12px 0 4px}
+.cart input{width:100%;font:16px "Work Sans";padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+.cart a.big{display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:16px}
+.hint{color:var(--soft);font-size:14px;margin:8px 0 0}
+.pico{display:flex;gap:10px;align-items:flex-end;margin:6px 0 4px}
+.pico svg{width:64px;height:76px;flex:none}
+.bub{background:var(--tint);border-radius:14px 14px 14px 4px;padding:8px 12px;font-weight:600;font-size:15px}
+.wing{transform-box:fill-box;transform-origin:5% 70%;animation:wave 1.4s ease-in-out infinite}
+@keyframes wave{50%{transform:rotate(-26deg)}}
+@media(prefers-reduced-motion:reduce){.wing{animation:none}.sheet,.cartbar{transition:none}}
+.steps{list-style:none;padding:0;margin:14px 0}
+.steps li{display:flex;gap:12px;align-items:center;padding:10px 0;color:var(--soft);font-weight:600}
+.steps li i{width:30px;height:30px;border-radius:50%;border:3px solid var(--line);flex:none;display:grid;place-items:center;font-style:normal;font-size:15px}
+.steps li.ok{color:var(--ink)}
+.steps li.ok i{background:var(--grn);border-color:var(--grn);color:#fff}
+.steps li.now i{background:var(--yel);border-color:var(--yel);color:#2b1a10}
+.kds{position:fixed;inset:0;background:#1d130c;color:#fbefe0;display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px));overflow:hidden;z-index:20}
+.kds header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.kds header img{width:44px;height:44px}
+.kds header h1{font-size:24px;flex:1}
+.kds header button{border:2px solid #fbefe055;background:transparent;color:#fbefe0;border-radius:999px;padding:8px 14px;font:600 14px "Work Sans";cursor:pointer}
+.kds .st{font-size:14px;opacity:.8}
+.cols{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;min-height:0}
+.col{background:#2a1c12;border-radius:16px;padding:10px;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+.col h2{font-size:20px;display:flex;justify-content:space-between;padding:4px 6px}
+.col h2 span{font:700 15px "Work Sans";background:#fbefe022;border-radius:999px;padding:2px 10px}
+.tk{background:#fffaf0;color:#2b1a10;border-radius:14px;padding:12px;border-top:8px solid #c8102e}
+.tk.preparando{border-top-color:#ffc928}.tk.listo{border-top-color:#2b9348}
+.tk .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.tk .m{font:30px "Alfa Slab One",serif}
+.tk .ago{font-weight:700;font-size:14px;color:#6d5443;white-space:nowrap}
+.tk .ago.late{color:#c8102e}
+.tk ul{margin:8px 0;padding:0;list-style:none;font-size:17px}
+.tk li{padding:4px 0;border-bottom:1px dashed #e3d3bb}
+.tk li b{font-size:19px}
+.tk li small{display:block;color:#c8102e;font-weight:700}
+.tk button{width:100%;min-height:48px;border:0;border-radius:12px;font:700 17px "Work Sans";cursor:pointer;background:#0f5a2f;color:#fff}
+.empty{opacity:.6;text-align:center;padding:20px 6px;font-size:15px}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr);overflow-y:auto}.col{overflow:visible}}
+@media(min-width:600px){.app{box-shadow:0 0 0 1px #0002,0 20px 60px #0005}}
+</style>
+
+<div class="app">
+  <div class="top">
+    <div class="brand"><img src="img/logo.webp" alt=""><h1>La Taquería<small>El Pico de Gallo · Quito</small></h1><button class="mesa" id="mesaBtn" type="button">Mesa ?</button></div>
+    <div class="cats" id="cats"></div>
+  </div>
+  <div class="list" id="list"></div>
+  <button class="cartbar" id="cartbar" type="button"><span>Ver mi pedido · <span id="cc">0</span></span><b id="ct">$0,00</b></button>
+  <div class="scrim" id="scrim"></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+</div>
+
+<div class="kds" id="kds" hidden>
+  <header><img src="img/logo.webp" alt=""><h1>Cocina · La Taquería</h1><span class="st" id="kst">Conectando…</span><button type="button" id="snd">🔔 Activar sonido</button><button type="button" id="clr">Limpiar entregados</button></header>
+  <div class="cols">
+    <section class="col"><h2>Nuevos <span id="n-nuevo">0</span></h2><div id="c-nuevo"></div></section>
+    <section class="col"><h2>Preparando <span id="n-preparando">0</span></h2><div id="c-preparando"></div></section>
+    <section class="col"><h2>Listos para llevar <span id="n-listo">0</span></h2><div id="c-listo"></div></section>
+  </div>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<clipPath id="pb"><ellipse cx="102" cy="164" rx="50" ry="46"/></clipPath>
+<symbol id="pico" viewBox="0 0 200 240">
+<g stroke="#2b1a10" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+<path d="M58 160C18 140 14 96 34 74c4 30 18 48 34 60z" fill="#0f5a2f"/>
+<path d="M62 150C32 122 34 92 52 80c-2 26 8 44 22 54z" fill="#c8102e"/>
+<path d="M88 204v24M114 204v24M76 230h22M102 230h24" fill="none" stroke="#e39a00" stroke-width="7"/>
+<ellipse cx="102" cy="164" rx="50" ry="46" fill="#fffaf0"/>
+<g clip-path="url(#pb)" stroke="none"><path d="M60 128L150 174 146 184 56 138z" fill="#0f5a2f"/><path d="M56 138L146 184 142 194 52 148z" fill="#fff"/><path d="M52 148L142 194 138 204 48 158z" fill="#c8102e"/></g>
+<ellipse cx="102" cy="164" rx="50" ry="46" fill="none"/>
+<g class="wing"><path d="M144 150c22-16 46-8 48 10-14-2-28 2-38 14z" fill="#efe2cc"/></g>
+<circle cx="100" cy="94" r="38" fill="#fffaf0"/>
+<path d="M110 112c-4 14 2 24 10 20 6-4 2-14-10-20z" fill="#c8102e"/>
+<path d="M110 94l30 9-30 9z" fill="#ffb300"/>
+<path d="M98 118c8-8 16-6 18-2 4-4 12-4 16 4-8 8-14 4-16 0-4 6-12 8-18-2z" fill="#2b1a10"/>
+<g stroke="none"><ellipse cx="92" cy="92" rx="5.5" ry="8" fill="#2b1a10"/><ellipse cx="114" cy="90" rx="5" ry="7.5" fill="#2b1a10"/><circle cx="94" cy="88" r="2" fill="#fff"/><circle cx="116" cy="86" r="2" fill="#fff"/></g>
+<circle cx="82" cy="106" r="6" fill="#ff8fa0" stroke="none" opacity=".7"/>
+<ellipse cx="100" cy="66" rx="76" ry="15" fill="#8a5a2b"/>
+<ellipse cx="100" cy="66" rx="64" ry="9" fill="none" stroke="#e8c48a" stroke-width="3"/>
+<path d="M72 64C70 28 84 16 100 16s30 12 28 48z" fill="#b07a3e"/>
+<path d="M75 54l5-6 5 6 5-6 5 6 5-6 5 6 5-6 5 6 5-6 5 6" fill="none" stroke="#fffaf0" stroke-width="3"/>
+<path d="M90 22c-4-12 6-16 10-8 2-10 14-8 12 2 8-4 12 6 4 10z" fill="#c8102e"/>
+</g></symbol></defs></svg>
+
+<script src="cocina/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+const SAB=["Al pastor","Cochinita","Tinga de res","Tinga de pollo","Chicharrón","Bistec","Campechano","Chorizo","Tripa","Vegetariana"];
+const PROT=["Pollo","Res","Al pastor","Cochinita","Chorizo","Vegetariana"];
+// i = foto real del plato; l = lo que trae
+const M=[
+ {id:"esp",t:"Especialidades",items:[
+  {n:"Tacos de birria",p:10,i:"birria",d:"Caldo de res cocinado 30 horas con 3 tipos de carne, más 4 tacos.",l:["4 tacos","Consomé","Cebolla y cilantro","Limón"]},
+  {n:"Bandeja completa",p:25,i:"tacos-plato",d:"Para compartir: tacos, flautas, quesadilla, nachos y micheladas.",l:["5 tacos","5 flautas","Quesadilla","Nachos","2 micheladas"]},
+  {n:"Tacos de picaña",p:10,i:"tacos-picana",d:"Picaña salteada con costra de queso y pimientos ahumados."},
+  {n:"Tacos gobernador",p:10,d:"Camarones salteados en mantequilla, mayonesa de chipotle y queso gratinado."}]},
+ {id:"tacos",t:"Tacos",items:[
+  {n:"Orden de 5 tacos",p:8,i:"tacos-orden",d:"La orden completa, con cebolla, cilantro y salsas de la casa.",o:SAB,ot:"Escoge el sabor",l:["5 tacos","Cebolla y cilantro","Salsas de la casa"]},
+  {n:"Orden de 3 tacos",p:5.25,i:"tacos-orden",d:"Con cebolla, cilantro y salsas de la casa.",o:SAB,ot:"Escoge el sabor",l:["3 tacos","Cebolla y cilantro","Salsas de la casa"]}]},
+ {id:"botanas",t:"Botanas",items:[
+  {n:"Molcajete de guacamole con chicharrón",p:3.5,i:"guacamole",d:"Guacamole majado con pico de gallo y chicharrón.",l:["Guacamole","Pico de gallo","Chicharrón"]},
+  {n:"Sopa azteca",p:5.5,i:"sopa-azteca",d:"Consomé de pollo con salsa roja de la casa.",l:["Pollo","Tortilla frita","Aguacate","Crema agria","Queso"]},
+  {n:"1/2 sopa azteca",p:3.5,i:"sopa-azteca",d:"Media porción de nuestra sopa de tortilla."},
+  {n:"Nachos especiales",p:12,d:"Totopos con frijol, guacamole, guisado, crema agria, lechuga, pico de gallo y queso gratinado.",o:PROT,ot:"Escoge el guisado"},
+  {n:"Choriqueso",p:4.75,d:"Cazuela de chorizo con queso fundido y 3 tortillas de maíz."},
+  {n:"Porción de nachos con guacamole",p:2,d:"Totopos crujientes con guacamole."},
+  {n:"Esquite normal",p:3.75,d:"Choclitos desgranados con mayonesa, limón y tajín."},
+  {n:"Esquite al pastor",p:5,d:"Choclitos con mayonesa de chipotle, pastor crocante, piña y tajín."}]},
+ {id:"garnachas",t:"Garnachas",items:[
+  {n:"Tostadas",p:9,i:"tostadas",d:"3 tostadas con cama de frijol y tu proteína.",o:PROT,ot:"Escoge la proteína",l:["3 tostadas","Frijol","Lechuga","Pico de gallo","Crema agria","Queso fresco"]},
+  {n:"Quesadilla",p:5.5,i:"quesadilla",d:"Tortilla de harina con queso gratinado y proteína a elección.",o:PROT,ot:"Escoge la proteína"},
+  {n:"Flautas",p:9,d:"Tacos crujientes con lechuga, salsa verde de la casa, crema agria y queso.",o:["Pollo","Res"],ot:"Escoge el relleno"},
+  {n:"Gringas",p:5.5,d:"Tortilla de harina con queso gratinado y carne al pastor con piña."},
+  {n:"Costras",p:6.5,d:"Costra de queso mozzarella rellena de tu proteína favorita.",o:PROT,ot:"Escoge la proteína"},
+  {n:"Quesadilla simple",p:3.99,d:"Tortilla de harina con queso gratinado."}]},
+ {id:"fuertes",t:"Platos fuertes",items:[
+  {n:"Pozole rojo",p:9.5,i:"pozole",d:"Caldo de cerdo adobado con 2 tipos de chile y mote.",l:["Carne de cerdo","Mote","Lechuga","Rábano","Orégano","Tostadas","Crema agria"]},
+  {n:"Chilaquiles",p:10,i:"chilaquiles",d:"Tortillas fritas en salsa mexicana con crema agria y queso gratinado.",o:PROT,ot:"Escoge la proteína"},
+  {n:"Burrito (500 g)",p:9.75,i:"burrito",d:"Tortilla de harina gigante bien rellena.",o:PROT,ot:"Escoge la proteína",l:["Arroz","Frijol","Lechuga","Queso","Pico de gallo","Guacamole"]},
+  {n:"Alambre",p:12,i:"alambre",d:"Proteína a la plancha con pimientos, tocino y queso gratinado.",o:PROT,ot:"Escoge la proteína",l:["6 tortillas de maíz"]},
+  {n:"Enchiladas",p:10,d:"5 tortillas rellenas de proteína, bañadas en salsa, con crema agria y queso gratinado.",o:["Verdes","Rojas"],ot:"¿Verdes o rojas?"},
+  {n:"Enmolada",p:12,d:"5 tortillas con mole de chiles y chocolate, crema agria, queso fresco y ajonjolí.",o:["Pollo","Al pastor"],ot:"Escoge el relleno"}]},
+ {id:"chelas",t:"Chelas y micheladas",items:[
+  {n:"Michelada",p:5.75,i:"michelada",d:"Bien escarchada y helada."},{n:"Chelada",p:5.75,d:"Cerveza con limón y sal."},{n:"Licuachela",p:15,d:"Para compartir."},
+  {n:"Modelo",p:6,d:"Cerveza."},{n:"Corona",p:4.5,d:"Cerveza."},{n:"Club",p:3.25,d:"Cerveza."}]},
+ {id:"bebidas",t:"Bebidas",items:[
+  {n:"Agua de horchata",p:2.5,d:"Agua fresca."},{n:"Agua de jamaica",p:2.5,d:"Agua fresca."},{n:"Agua de tamarindo",p:2.5,d:"Agua fresca."},{n:"Limonada",p:2.5,d:"Natural."},{n:"Limonada imperial",p:2.75,d:"Con un toque de leche condensada."},
+  {n:"Refresco",p:1.5,d:"Lata o botella."},{n:"Fuze Tea",p:1.5,d:"Té frío."},{n:"Agua con gas",p:1.75,d:""},{n:"Agua sin gas",p:1.25,d:""}]},
+ {id:"extras",t:"Extras",items:[{n:"Guacamole",p:1,d:"Porción extra."},{n:"Frijol refrito",p:1,d:"Porción extra."},{n:"Jalapeños encurtidos",p:1,d:"Porción extra."},{n:"Orden de 3 tortillas",p:1,d:""}]}
+];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $$=v=>"$"+v.toFixed(2).replace(".",",");
+const D={};M.forEach((s,a)=>s.items.forEach((it,b)=>D[a+"-"+b]=it));
+const cart=[];let mesa=(location.hash.match(/^#mesa-(\d{1,3})$/)||[])[1]||"";
+const pico=t=>`<div class="pico"><svg viewBox="0 0 200 240" aria-hidden="true"><use href="#pico"/></svg><div class="bub">${t}</div></div>`;
+const thumb=it=>it.i?`<div class="thumb"><img loading="lazy" src="img/${it.i}.webp" alt=""></div>`:`<div class="thumb no"><img src="img/logo.webp" alt=""></div>`;
+function drawList(){
+ $("#list").innerHTML=M.map((s,a)=>`<section class="sec" id="s-${s.id}"><h2>${s.t}</h2>${s.items.map((it,b)=>{const q=cart.filter(c=>c.k===a+"-"+b).reduce((x,c)=>x+c.q,0);return `<button type="button" class="dish" data-open="${a}-${b}">${thumb(it)}<div class="t"><b>${it.n}${q?`<i class="qn">${q}</i>`:""}</b><span>${it.d}</span></div><div class="pr">${$$(it.p)}</div></button>`}).join("")}</section>`).join("");
+}
+$("#cats").innerHTML=M.map((s,a)=>`<button type="button" data-cat="${s.id}" aria-pressed="${a===0}">${s.t}</button>`).join("");
+function setMesa(){$("#mesaBtn").textContent=mesa?`Mesa ${mesa}`:"Mesa ?"}
+// sheet
+let cur=null;
+function openSheet(h){$("#sheet").innerHTML=`<button class="close" type="button" data-close aria-label="Cerrar">✕</button>`+h;$("#sheet").scrollTop=0;$("#sheet").classList.add("on");$("#scrim").classList.add("on")}
+function closeSheet(){$("#sheet").classList.remove("on");$("#scrim").classList.remove("on")}
+function openDish(k){
+ const it=D[k];cur={k,q:1,o:it.o?it.o[0]:""};
+ openSheet(`<div class="hero${it.i?"":" no"}"><img src="img/${it.i||"logo"}.webp" alt="${esc(it.n)}"><span class="lbl">${it.i?"Así llega a tu mesa":"Foto próximamente"}</span></div>
+ <div class="body"><div class="row1"><h2>${it.n}</h2><span class="pr">${$$(it.p)}</span></div>${it.d?`<p>${it.d}</p>`:""}
+ ${it.l?`<div class="lleva">${it.l.map(x=>`<span>${x}</span>`).join("")}</div>`:""}
+ ${it.o?`<div class="opt"><h3>${it.ot}</h3><div class="pills">${it.o.map((x,j)=>`<button type="button" data-pick="${esc(x)}" aria-pressed="${j===0}">${x}</button>`).join("")}</div></div>`:""}
+ <div class="opt"><h3>¿Alguna indicación?</h3><input class="note" id="nota" placeholder="Ej. sin cebolla, salsa aparte" autocomplete="off"></div>
+ <div class="addrow"><div class="step"><button type="button" data-st="-1" aria-label="Menos">−</button><output id="sq">1</output><button type="button" data-st="1" aria-label="Más">+</button></div><button type="button" class="big" id="addB">Agregar · ${$$(it.p)}</button></div></div>`);
+}
+function openCart(){
+ const tot=cart.reduce((s,c)=>s+c.p*c.q,0);
+ openSheet(`<div class="cart"><h2>Tu pedido</h2>${cart.length?pico(mesa?`¡Ya casi! Revisa tu pedido para la mesa ${mesa}.`:"¡Ya casi! Dime tu número de mesa y lo mando a la cocina."):pico("Todavía no pides nada, compa. ¿Unos de pastor?")}
+ ${cart.map((c,i)=>`<div class="line"><div class="t"><b>${esc(c.n)}</b>${c.o||c.nt?`<small>${esc([c.o,c.nt].filter(Boolean).join(" · "))}</small>`:""}</div><div class="step"><button type="button" data-cq="${i}" data-d="-1" aria-label="Menos">−</button><output>${c.q}</output><button type="button" data-cq="${i}" data-d="1" aria-label="Más">+</button></div><span class="p">${$$(c.p*c.q)}</span></div>`).join("")}
+ ${cart.length?`<div class="tot"><span>Total</span><span>${$$(tot)}</span></div>
+ <label for="m">Número de mesa</label><input id="m" inputmode="numeric" maxlength="3" value="${esc(mesa)}" placeholder="Viene en tu mesa">
+ <label for="nm">Tu nombre (opcional)</label><input id="nm" autocomplete="given-name" placeholder="Ej. Andrea">
+ <a class="big red" id="send" href="#">Enviar pedido a la cocina</a>
+ <p class="hint">Tu pedido llega directo a la pantalla de la cocina y aquí ves cómo va. Pagas al final en tu mesa.</p>`:`<button type="button" class="big" data-close style="width:100%;margin-top:12px">Ver el menú</button>`}</div>`);
+ updSend();
+}
+function msg(){
+ const tot=cart.reduce((s,c)=>s+c.p*c.q,0),nm=($("#nm")||{}).value||"";
+ return `🌮 PEDIDO MESA ${mesa||"?"}${nm.trim()?` (${nm.trim()})`:""}\n${cart.map(c=>`• ${c.q} × ${c.n}${c.o?` (${c.o})`:""}${c.nt?` [${c.nt}]`:""}`).join("\n")}\nTotal: ${$$(tot)}`;
+}
+function updSend(){}
+function refresh(){
+ const tot=cart.reduce((s,c)=>s+c.p*c.q,0),n=cart.reduce((s,c)=>s+c.q,0);
+ $("#cc").textContent=n;$("#ct").textContent=$$(tot);$("#cartbar").classList.toggle("on",n>0);drawList();obs();
+}
+document.addEventListener("click",e=>{
+ const t=e.target;let el;
+ if(el=t.closest("[data-open]"))return openDish(el.dataset.open);
+ if(t.closest("[data-close]")||t===$("#scrim"))return closeSheet();
+ if(el=t.closest("[data-cat]")){document.querySelectorAll("[data-cat]").forEach(b=>b.setAttribute("aria-pressed",b===el));$("#s-"+el.dataset.cat).scrollIntoView({behavior:"smooth"});return}
+ if(el=t.closest("[data-pick]")){cur.o=el.dataset.pick;el.parentNode.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b===el));return}
+ if(el=t.closest("[data-st]")){cur.q=Math.max(1,cur.q+ +el.dataset.st);$("#sq").textContent=cur.q;$("#addB").textContent=`Agregar · ${$$(D[cur.k].p*cur.q)}`;return}
+ if(t.closest("#addB")){const it=D[cur.k],nt=$("#nota").value.trim();const f=cart.find(c=>c.k===cur.k&&c.o===cur.o&&c.nt===nt);f?f.q+=cur.q:cart.push({k:cur.k,n:it.n,p:it.p,o:cur.o,nt,q:cur.q});closeSheet();refresh();const b=$("#cartbar");b.classList.remove("bump");void b.offsetWidth;b.classList.add("bump");return}
+ if(t.closest("#cartbar"))return openCart();
+ if(el=t.closest("[data-cq]")){const c=cart[el.dataset.cq];c.q+= +el.dataset.d;if(c.q<=0)cart.splice(el.dataset.cq,1);refresh();openCart();return}
+ if(t.closest("#mesaBtn")){openCart();setTimeout(()=>{const m=$("#m");if(m)m.focus()},350);return}
+ if(t.closest("#send")&&!mesa){e.preventDefault();const m=$("#m");m.focus();m.style.borderColor="#c8102e";return}
+ if(t.closest("#send")){e.preventDefault();sendDb();return}
+ if(t.closest("#retry")){sendDb();return}
+ if(el=t.closest("[data-adv]")){advance(el.dataset.adv,el.dataset.to);return}
+});
+document.addEventListener("input",e=>{if(e.target.id==="m"){mesa=e.target.value.replace(/\D/g,"").slice(0,3);setMesa()}updSend()});
+// chip activo al hacer scroll
+const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){const id=en.target.id.slice(2);document.querySelectorAll("[data-cat]").forEach(b=>{b.setAttribute("aria-pressed",b.dataset.cat===id);if(b.dataset.cat===id)b.scrollIntoView({block:"nearest",inline:"nearest"})})}}),{root:$("#list"),rootMargin:"0px 0px -70% 0px"});
+function obs(){io.disconnect();document.querySelectorAll(".sec").forEach(s=>io.observe(s))}
+drawList();obs();
+setMesa();
+// ---- pedidos en línea (cocina) ----
+let db=null,unsubO=null,sending=false;
+const ST=["nuevo","preparando","listo","entregado"];
+async function sendDb(){
+ if(sending||!cart.length)return;sending=true;
+ const btn=$("#send");if(btn)btn.textContent="Enviando…";
+ const nm=(($("#nm")||{}).value||"").trim().slice(0,40);
+ const order={mesa:mesa,nombre:nm,items:cart.map(c=>({n:c.n,o:c.o||"",nt:c.nt||"",q:c.q,p:c.p})),total:Math.round(cart.reduce((s,c)=>s+c.p*c.q,0)*100)/100,estado:"nuevo",t:Date.now()};
+ try{
+  if(sb){const {data,error}=await sb.from("pedidos").insert({mesa:order.mesa,nombre:order.nombre,items:order.items,total:order.total,estado:"nuevo"}).select("id").single();if(error)throw error;sending=false;cart.length=0;refresh();track(sbWatch(data.id),order)}
+  else{const d=db||await ready;db=d;if(!d)throw 0;const ref=d.collection("pedidos").doc();await ref.set(order);sending=false;cart.length=0;refresh();track(cb=>ref.onSnapshot(x=>{if(x.exists)cb(String(x.data().estado))},()=>{}),order)}}
+ catch(err){sending=false;if(btn)btn.textContent="Enviar pedido a la cocina";openSheet(`<div class="cart"><h2>No se pudo enviar</h2>${pico("Uy, no logré conectar con la cocina. Revisa tu internet y vuelve a intentar, o avísale al mesero.")}<button type="button" class="big red" id="retry" style="width:100%">Intentar de nuevo</button></div>`)}
+}
+const cfg=window.PICO_CONFIG||{};
+const sb=(cfg.supabaseUrl&&cfg.supabaseAnonKey&&window.supabase)?window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey):null;
+function sbWatch(id){return cb=>{const ch=sb.channel("pedido-"+id).on("postgres_changes",{event:"UPDATE",schema:"public",table:"pedidos",filter:"id=eq."+id},p=>cb(String(p.new.estado))).subscribe();
+ const poll=setInterval(async()=>{const {data}=await sb.from("pedidos").select("estado").eq("id",id).maybeSingle();if(data)cb(String(data.estado))},20000);
+ return()=>{clearInterval(poll);sb.removeChannel(ch)}}}
+function track(watch,order){
+ const lines=order.items.map(c=>`${c.q} × ${esc(c.n)}${c.o?` (${esc(c.o)})`:""}`).join("<br>");
+ const draw=est=>{const i=Math.max(0,ST.indexOf(est));const L=[["Pedido recibido","La cocina ya lo tiene"],["Preparando","Tus tacos ya están en el comal"],["¡Listo!","Va en camino a tu mesa"]];
+  const say=["¡Ya llegó tu pedido a la cocina, compa!","¡Ándale! Ya te lo están preparando.","¡Listo! Ahorita te lo llevan.","¡Buen provecho!"][Math.min(i,3)];
+  openSheet(`<div class="cart"><h2>Mesa ${esc(order.mesa)}</h2>${pico(say)}<ol class="steps">${L.map((x,j)=>`<li class="${j<i||i===3?"ok":j===i?"now":""}"><i>${j<i||i===3?"✓":j+1}</i><span>${x[0]}<br><small>${x[1]}</small></span></li>`).join("")}</ol><p class="hint">${lines}</p><button type="button" class="big" data-close style="width:100%;margin-top:14px">Pedir algo más</button></div>`)};
+ draw("nuevo");if(unsubO)unsubO();
+ let last="nuevo";unsubO=watch(est=>{if(est!==last&&$("#sheet").classList.contains("on")){last=est;draw(est)}});
+}
+// cocina
+let tickets=[],sound=false,first=true,actx=null;
+function beep(){if(!sound||!actx)return;try{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.3,actx.currentTime);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+.5);o.start();o.stop(actx.currentTime+.5)}catch(e){}}
+function drawKds(){
+ const now=Date.now();
+ ["nuevo","preparando","listo"].forEach(st=>{
+  const L=tickets.filter(x=>x.estado===st).sort((a,b)=>a.t-b.t);$("#n-"+st).textContent=L.length;
+  const next={nuevo:["preparando","Empezar a preparar"],preparando:["listo","Marcar listo"],listo:["entregado","Entregado en mesa"]}[st];
+  $("#c-"+st).innerHTML=L.length?L.map(x=>{const min=Math.floor((now-(+x.t||now))/60000);return `<article class="tk ${st}"><div class="h"><span class="m">Mesa ${esc(x.mesa||"?")}</span><span class="ago${min>=15&&st!=="listo"?" late":""}">${min<1?"ahora":"hace "+min+" min"}</span></div>${x.nombre?`<div>${esc(x.nombre)}</div>`:""}<ul>${(Array.isArray(x.items)?x.items:[]).map(i=>`<li><b>${esc(i.q)} ×</b> ${esc(i.n)}${i.o?` · ${esc(i.o)}`:""}${i.nt?`<small>${esc(i.nt)}</small>`:""}</li>`).join("")}</ul><button type="button" data-adv="${esc(x.id)}" data-to="${next[0]}">${next[1]}</button></article>`}).join(""):`<div class="empty">${st==="nuevo"?"Sin pedidos nuevos. Aquí caen en cuanto la mesa los manda.":"Nada por aquí."}</div>`;
+ });
+}
+async function advance(id,to){if(!ST.includes(to))return;try{await db.collection("pedidos").doc(id).update({estado:to,["t_"+to]:Date.now()})}catch(e){$("#kst").textContent="No se pudo guardar el cambio. Intenta otra vez."}}
+function startKds(){
+ $("#kds").hidden=false;document.querySelector(".app").hidden=true;
+ if(!db){$("#kst").textContent="Esta pantalla necesita abrirse desde el enlace del menú con tu cuenta.";return}
+ const to=setTimeout(()=>{$("#kst").textContent="No logro conectar todavía…"},10000);
+ db.collection("pedidos").where("estado","in",["nuevo","preparando","listo"]).onSnapshot(snap=>{
+  clearTimeout(to);$("#kst").textContent="En línea";
+  if(!first&&snap.docChanges().some(c=>c.type==="added"))beep();first=false;
+  tickets=snap.docs.map(d=>({id:d.id,...d.data()}));drawKds();
+ },err=>{clearTimeout(to);$("#kst").textContent="Se perdió la conexión. Recarga la pantalla."});
+ setInterval(drawKds,30000);
+}
+$("#snd").addEventListener("click",()=>{try{actx=actx||new AudioContext();actx.resume();sound=!sound;$("#snd").textContent=sound?"🔔 Sonido activado":"🔔 Activar sonido";beep()}catch(e){}});
+$("#clr").addEventListener("click",async()=>{if(!db)return;try{const s=await db.collection("pedidos").where("estado","==","entregado").get();for(const d of s.docs)await db.collection("pedidos").doc(d.id).delete();$("#kst").textContent="Listo, limpié "+s.size+" pedidos entregados."}catch(e){}});
+const isK=()=>location.hash==="#cocina";
+const ready=window.claude&&window.claude.use?window.claude.use("db"):Promise.resolve(null);
+if(isK()){$("#kds").hidden=false;document.querySelector(".app").hidden=true}
+ready.then(d=>{db=d;if(isK())startKds()}).catch(()=>{if(isK())startKds()});
+window.addEventListener("hashchange",()=>{if(isK())startKds()});
+}
+</script>

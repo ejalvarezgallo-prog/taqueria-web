@@ -1,0 +1,16 @@
+{
+  "name": "La Taquería El Pico de Gallo",
+  "short_name": "La Taquería",
+  "description": "Pide tus tacos para llevar o a domicilio, directo a la cocina.",
+  "lang": "es-EC",
+  "start_url": "pedir.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f5a2f",
+  "theme_color": "#0f5a2f",
+  "icons": [
+    {"src": "img/app-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "img/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

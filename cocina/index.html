@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cocina El Pico de Gallo</title>
+<meta name="theme-color" content="#1d130c">
+<meta name="robots" content="noindex">
+<link rel="icon" href="logo.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Work+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1d130c;--panel:#2a1c12;--ink:#fbefe0;--soft:#cdb8a3;--paper:#fffaf0;--brown:#2b1a10;--yel:#ffc928;--grn:#0f5a2f;--ok:#2b9348;--red:#c8102e;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Work Sans",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+h1,h2{font-family:"Alfa Slab One",Georgia,serif;font-weight:400;margin:0;line-height:1.1}
+button{font:inherit;cursor:pointer;touch-action:manipulation}
+.kds{height:100%;display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px))}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+header img{width:44px;height:44px}
+header h1{font-size:24px}
+.st{font-size:14px;color:var(--soft);display:flex;align-items:center;gap:6px;flex:1}
+.st i{width:10px;height:10px;border-radius:50%;background:#888;flex:none}
+.st.on i{background:#3ddc6a}.st.bad i{background:var(--red)}
+.hb{border:2px solid #fbefe055;background:transparent;color:var(--ink);border-radius:999px;padding:8px 14px;font-weight:600;font-size:14px;min-height:40px}
+.hb.on{background:var(--yel);border-color:var(--yel);color:var(--brown)}
+.demo{background:var(--yel);color:var(--brown);border-radius:12px;padding:8px 12px;font-size:14px;font-weight:600;margin-bottom:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.demo button{border:0;background:var(--brown);color:var(--yel);border-radius:999px;padding:6px 12px;font-weight:700;font-size:14px}
+.sum{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+.sum:empty{display:none}
+.sum span{flex:none;background:var(--panel);border:1.5px solid #fbefe022;border-radius:999px;padding:6px 12px;font-size:15px;white-space:nowrap}
+.sum b{color:var(--yel);font-size:17px;margin-right:4px}
+.sum .lb{background:transparent;border:0;color:var(--soft);padding-left:0}
+.cols{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;min-height:0}
+.col{background:var(--panel);border-radius:16px;padding:10px;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+.col h2{font-size:20px;display:flex;justify-content:space-between;align-items:center;padding:4px 6px;position:sticky;top:-10px;background:var(--panel);z-index:1}
+.col h2 span{font:700 15px "Work Sans";background:#fbefe022;border-radius:999px;padding:2px 10px}
+.tk{background:var(--paper);color:var(--brown);border-radius:14px;padding:12px;border-top:8px solid var(--red)}
+.tk.new{animation:flash 1.2s 3}
+@keyframes flash{50%{box-shadow:0 0 0 5px var(--yel)}}
+.tk.preparando{border-top-color:var(--yel)}.tk.listo{border-top-color:var(--ok)}
+.tk .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.tk .m{font:30px "Alfa Slab One",serif}
+.tk .nm{font-weight:600;color:#6d5443}
+.tk .tag{font-size:22px;background:var(--brown);color:var(--yel);border-radius:10px;padding:4px 10px}
+.tk .tag.domicilio{background:var(--red);color:#fff}
+.tk .cli{display:flex;flex-direction:column;gap:2px;margin-top:6px;font-size:15px;color:#4a3324}
+.tk .cli b{font-size:17px;color:var(--brown)}
+.tk .cli a{color:var(--grn);font-weight:700;text-decoration:none}
+.tk .ago{font-weight:700;font-size:14px;color:#6d5443;white-space:nowrap}
+.tk .ago.late{color:#fff;background:var(--red);border-radius:999px;padding:1px 8px}
+.tk ul{margin:8px 0;padding:0;list-style:none;font-size:17px}
+.tk li{padding:4px 0;border-bottom:1px dashed #e3d3bb}
+.tk li b{font-size:19px}
+.tk li small{display:block;color:var(--red);font-weight:700}
+.tk .acts{display:flex;gap:8px}
+.tk .go{flex:1;min-height:52px;border:0;border-radius:12px;font-weight:700;font-size:17px;background:var(--grn);color:#fff}
+.tk .back{min-height:52px;border:2px solid #e3d3bb;background:transparent;color:#6d5443;border-radius:12px;padding:0 12px;font-weight:700}
+.tk .go:active,.tk .back:active{transform:scale(.97)}
+.empty{color:var(--soft);text-align:center;padding:24px 6px;font-size:15px}
+.login{max-width:380px;margin:12vh auto 0;background:var(--panel);border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:12px}
+.login img{width:64px;height:64px;align-self:center}
+.login h1{text-align:center;font-size:26px}
+.login p{margin:0;color:var(--soft);font-size:15px;text-align:center}
+.login input{width:100%;font:16px "Work Sans";padding:12px 14px;border-radius:12px;border:2px solid #fbefe033;background:var(--bg);color:var(--ink)}
+.login input:focus{outline:none;border-color:var(--yel)}
+.login button{min-height:50px;border:0;border-radius:12px;background:var(--yel);color:var(--brown);font-weight:700;font-size:17px}
+.login .err{color:#ff8a98;min-height:1.2em}
+@media(max-width:760px){.kds{height:auto;min-height:100%}.cols{grid-template-columns:minmax(0,1fr)}.col{overflow:visible}.col h2{position:static}}
+@media(prefers-reduced-motion:reduce){.tk.new{animation:none;box-shadow:0 0 0 4px var(--yel)}}
+</style>
+</head>
+<body>
+
+<form class="login" id="login" hidden>
+  <img src="logo.webp" alt="">
+  <h1>Cocina</h1>
+  <p>Entra con la cuenta de la cocina para ver los pedidos.</p>
+  <input id="em" type="email" autocomplete="username" placeholder="Correo de la cocina" required>
+  <input id="pw" type="password" autocomplete="current-password" placeholder="Contraseña" required>
+  <button type="submit" id="lg">Entrar</button>
+  <div class="err" id="lerr" role="alert"></div>
+</form>
+
+<main class="kds" id="kds" hidden>
+  <header>
+    <img src="logo.webp" alt="">
+    <h1>Cocina</h1>
+    <div class="st" id="st"><i></i><span id="stt">Conectando…</span></div>
+    <button type="button" class="hb" id="snd">🔔 Activar sonido</button>
+    <button type="button" class="hb" id="clr">Limpiar entregados</button>
+    <button type="button" class="hb" id="out" hidden>Salir</button>
+  </header>
+  <div class="demo" id="demo" hidden>Modo prueba: todavía no está conectada a la base de pedidos.<button type="button" id="fake">+ Pedido de prueba</button></div>
+  <div class="sum" id="sum" aria-label="Por preparar"></div>
+  <div class="cols">
+    <section class="col"><h2>Nuevos <span id="n-nuevo">0</span></h2><div id="c-nuevo"></div></section>
+    <section class="col"><h2>Preparando <span id="n-preparando">0</span></h2><div id="c-preparando"></div></section>
+    <section class="col"><h2>Listos <span id="n-listo">0</span></h2><div id="c-listo"></div></section>
+  </div>
+</main>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ACT=["nuevo","preparando","listo"];
+const NEXT={nuevo:["preparando","Empezar a preparar"],preparando:["listo","Marcar listo"],listo:["entregado","Entregado en mesa"]};
+const PREV={preparando:"nuevo",listo:"preparando"};
+const cfg=window.PICO_CONFIG||{};
+const live=!!(cfg.supabaseUrl&&cfg.supabaseAnonKey&&window.supabase);
+const sb=live?window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey):null;
+let tickets=[],fresh=new Set(),sound=false,actx=null,chan=null,poll=null;
+
+function status(txt,cls){$("#stt").textContent=txt;$("#st").className="st "+(cls||"")}
+function beep(){if(!sound||!actx)return;try{[0,.22].forEach(d=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;o.connect(g);g.connect(actx.destination);const t=actx.currentTime+d;g.gain.setValueAtTime(.35,t);g.gain.exponentialRampToValueAtTime(.001,t+.35);o.start(t);o.stop(t+.35)})}catch(e){}}
+const ts=x=>+new Date(x.creado)||Date.now();
+
+function draw(){
+  const now=Date.now();
+  ACT.forEach(st=>{
+    const L=tickets.filter(x=>x.estado===st).sort((a,b)=>ts(a)-ts(b));
+    $("#n-"+st).textContent=L.length;
+    $("#c-"+st).innerHTML=L.length?L.map(x=>{
+      const min=Math.max(0,Math.floor((now-ts(x))/60000));
+      const late=min>=15&&st!=="listo";
+      const fuera=x.tipo==="llevar"||x.tipo==="domicilio";
+      const head=fuera?`<span class="m tag ${x.tipo}">${x.tipo==="llevar"?"PARA LLEVAR":"A DOMICILIO"}</span>`:`<span class="m">Mesa ${esc(x.mesa||"?")}</span>`;
+      const info=fuera?`<div class="cli">${x.nombre?`<b>${esc(x.nombre)}</b>`:""}${x.telefono?`<a href="tel:${esc(String(x.telefono).replace(/[^0-9+]/g,""))}">📞 ${esc(x.telefono)}</a>`:""}${x.hora?`<span>🕒 ${esc(x.hora)}</span>`:""}${x.direccion?`<span>📍 ${esc(x.direccion)}</span>`:""}</div>`:(x.nombre?`<div class="nm">${esc(x.nombre)}</div>`:"");
+      return `<article class="tk ${st}${fresh.has(x.id)?" new":""}"><div class="h">${head}<span class="ago${late?" late":""}">${min<1?"ahora":"hace "+min+" min"}</span></div>${info}<ul>${(Array.isArray(x.items)?x.items:[]).map(i=>`<li><b>${esc(i.q)} ×</b> ${esc(i.n)}${i.o?` · ${esc(i.o)}`:""}${i.nt?`<small>${esc(i.nt)}</small>`:""}</li>`).join("")}</ul><div class="acts">${PREV[st]?`<button type="button" class="back" data-id="${esc(x.id)}" data-to="${PREV[st]}" aria-label="Regresar">↩</button>`:""}<button type="button" class="go" data-id="${esc(x.id)}" data-to="${NEXT[st][0]}">${st==="listo"&&fuera?"Entregado":NEXT[st][1]}</button></div></article>`}).join("")
+      :`<div class="empty">${st==="nuevo"?"Sin pedidos nuevos. Aquí caen en cuanto la mesa los manda.":"Nada por aquí."}</div>`;
+  });
+  // resumen de lo que falta preparar (nuevos + preparando)
+  const tot={};
+  tickets.filter(x=>x.estado!=="listo").forEach(x=>(Array.isArray(x.items)?x.items:[]).forEach(i=>{const k=i.n+(i.o?` · ${i.o}`:"");tot[k]=(tot[k]||0)+(+i.q||0)}));
+  const ks=Object.keys(tot).sort((a,b)=>tot[b]-tot[a]);
+  $("#sum").innerHTML=ks.length?`<span class="lb">Por preparar:</span>`+ks.map(k=>`<span><b>${tot[k]}</b>${esc(k)}</span>`).join(""):"";
+}
+
+function merge(rows){
+  const before=new Set(tickets.map(t=>t.id));
+  const added=rows.filter(r=>r.estado==="nuevo"&&!before.has(r.id));
+  if(!first){added.forEach(r=>fresh.add(r.id));if(added.length)beep()}
+  first=false;tickets=rows;draw();
+  if(added.length)setTimeout(()=>{added.forEach(r=>fresh.delete(r.id));draw()},4000);
+}
+let first=true;
+
+// ---------- Supabase ----------
+async function load(){
+  const {data,error}=await sb.from("pedidos").select("*").in("estado",ACT).order("creado");
+  if(error){status("Se perdió la conexión. Reintentando…","bad");return}
+  status("En línea","on");merge(data||[]);
+}
+function subscribe(){
+  if(chan)sb.removeChannel(chan);
+  chan=sb.channel("cocina").on("postgres_changes",{event:"*",schema:"public",table:"pedidos"},()=>load())
+    .subscribe(s=>{if(s==="SUBSCRIBED")load();else if(s==="CHANNEL_ERROR"||s==="TIMED_OUT")status("Reconectando…","bad")});
+  clearInterval(poll);poll=setInterval(load,20000); // respaldo por si se cae el aviso en vivo
+}
+async function setEstado(id,to){
+  if(!sb){const t=tickets.find(x=>x.id===id);if(t){t.estado=to;tickets=tickets.filter(x=>x.estado!=="entregado"||x===t);draw();saveDemo()}return}
+  const {error}=await sb.from("pedidos").update({estado:to,["t_"+to]:to==="nuevo"?undefined:new Date().toISOString()}).eq("id",id);
+  if(error)status("No se pudo guardar el cambio. Intenta otra vez.","bad");else load();
+}
+async function startLive(){
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session){$("#login").hidden=false;$("#kds").hidden=true;$("#em").focus();return}
+  $("#login").hidden=true;$("#kds").hidden=false;$("#out").hidden=false;status("Conectando…");
+  const to=setTimeout(()=>{if(first)status("No logro conectar todavía…","bad")},10000);
+  await load();clearTimeout(to);subscribe();
+}
+$("#login").addEventListener("submit",async e=>{
+  e.preventDefault();$("#lerr").textContent="";$("#lg").textContent="Entrando…";
+  const {error}=await sb.auth.signInWithPassword({email:$("#em").value.trim(),password:$("#pw").value});
+  $("#lg").textContent="Entrar";
+  if(error){$("#lerr").textContent="Correo o contraseña incorrectos.";return}
+  $("#pw").value="";startLive();
+});
+$("#out").addEventListener("click",async()=>{await sb.auth.signOut();if(chan)sb.removeChannel(chan);clearInterval(poll);tickets=[];first=true;startLive()});
+
+// ---------- modo prueba (sin base) ----------
+const DEMO=[["Tacos al pastor","",3,""],["Gringa","Al pastor",1,"sin piña"],["Quesadilla","Tinga de pollo",2,""],["Tacos de birria","",1,"consomé extra"],["Michelada","",2,""],["Burrito","Res",1,""],["Guacamole","",1,""],["Pozole","",1,"sin rábano"]];
+function saveDemo(){try{localStorage.setItem("pico-cocina-demo",JSON.stringify(tickets))}catch(e){}}
+function addFake(){
+  const n=1+Math.floor(Math.random()*3),items=[];
+  for(let k=0;k<n;k++){const d=DEMO[Math.floor(Math.random()*DEMO.length)];items.push({n:d[0],o:d[1],q:d[2],nt:d[3]})}
+  const r=Math.random(),tipo=r<.6?"mesa":r<.8?"llevar":"domicilio";
+  const row={id:"demo-"+Date.now(),tipo,mesa:tipo==="mesa"?String(1+Math.floor(Math.random()*12)):tipo.toUpperCase(),nombre:tipo==="mesa"?"":["Andrea","Luis","Majo","Carlos"][Math.floor(Math.random()*4)],telefono:tipo==="mesa"?"":"0991234567",hora:tipo==="mesa"?"":"Lo antes posible",direccion:tipo==="domicilio"?"Av. 6 de Diciembre y Whymper, edificio azul":"",items,estado:"nuevo",creado:new Date().toISOString()};
+  merge([...tickets,row]);saveDemo();
+}
+function startDemo(){
+  $("#kds").hidden=false;$("#demo").hidden=false;status("Modo prueba");
+  let saved=[];try{saved=JSON.parse(localStorage.getItem("pico-cocina-demo")||"[]")}catch(e){}
+  first=true;merge(Array.isArray(saved)?saved.filter(x=>x&&ACT.includes(x.estado)):[]);
+}
+$("#fake").addEventListener("click",addFake);
+
+// ---------- botones ----------
+document.addEventListener("click",e=>{const b=e.target.closest("[data-to]");if(!b)return;b.disabled=true;setEstado(b.dataset.id,b.dataset.to)});
+$("#snd").addEventListener("click",()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume();sound=!sound;$("#snd").textContent=sound?"🔔 Sonido activado":"🔔 Activar sonido";$("#snd").classList.toggle("on",sound);beep()}catch(e){}});
+$("#clr").addEventListener("click",async()=>{
+  if(!sb){tickets=tickets.filter(x=>x.estado!=="entregado");saveDemo();draw();status("Listo, limpié los entregados.");return}
+  const {error,count}=await sb.from("pedidos").delete({count:"exact"}).eq("estado","entregado");
+  status(error?"No se pudo limpiar.":"Listo, limpié "+(count||0)+" pedidos entregados.",error?"bad":"on");
+});
+setInterval(draw,30000);
+if(live)startLive();else startDemo();
+}
+</script>
+</body>
+</html>
