@@ -1,0 +1,26 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Prueba de conexión</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;background:#1d130c;color:#fbefe0;margin:0;padding:16px}h1{font-size:22px}pre{white-space:pre-wrap;word-break:break-word;background:#2a1c12;padding:10px;border-radius:10px;font-size:13px}.ok{color:#3ddc6a}.bad{color:#ff8a98}</style></head><body>
+<h1>Prueba de conexión con la cocina</h1><p>Mándale una captura de esta pantalla a Claude.</p><div id="out"></div>
+<script src="cocina/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+(async()=>{
+const out=document.getElementById("out");
+const log=(t,ok,d)=>{const p=document.createElement("p");p.className=ok?"ok":"bad";p.textContent=(ok?"✔ ":"✘ ")+t;out.appendChild(p);if(d){const pre=document.createElement("pre");pre.textContent=typeof d==="string"?d:JSON.stringify(d,null,1);out.appendChild(pre)}};
+const c=window.PICO_CONFIG||{};
+log("config.js cargado",!!c.supabaseUrl,c.supabaseUrl+" / llave "+(c.supabaseAnonKey||"").slice(0,16)+"…");
+log("supabase-js cargado",!!window.supabase);
+if(!window.supabase||!c.supabaseUrl)return;
+try{const r=await fetch(c.supabaseUrl+"/rest/v1/pedidos?select=id,estado&limit=1",{headers:{apikey:c.supabaseAnonKey}});log("REST directo (solo apikey): HTTP "+r.status,r.ok,await r.text())}catch(e){log("REST directo falló",false,String(e))}
+try{const r=await fetch(c.supabaseUrl+"/rest/v1/pedidos?select=id,estado&limit=1",{headers:{apikey:c.supabaseAnonKey,Authorization:"Bearer "+c.supabaseAnonKey}});log("REST directo (apikey + Bearer): HTTP "+r.status,r.ok,await r.text())}catch(e){log("REST directo con Bearer falló",false,String(e))}
+const sb=window.supabase.createClient(c.supabaseUrl,c.supabaseAnonKey);
+const item=[{n:"PRUEBA (borrar)",o:"",nt:"",q:1,p:0}];
+let r=await sb.from("pedidos").insert({mesa:"99",nombre:"PRUEBA",items:item,total:0,estado:"nuevo"}).select("id").single();
+log("Insertar y pedir id de vuelta",!r.error,r.error||r.data);
+const id=(crypto.randomUUID&&crypto.randomUUID())||"";
+r=await sb.from("pedidos").insert({id,mesa:"99",nombre:"PRUEBA",items:item,total:0,estado:"nuevo"});
+log("Insertar sin pedir nada de vuelta",!r.error,r.error||"ok, id "+id);
+r=await sb.from("pedidos").select("estado").eq("id",id).maybeSingle();
+log("Leer estado del pedido",!r.error&&!!r.data,r.error||r.data);
+})();
+</script></body></html>
