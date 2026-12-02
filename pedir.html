@@ -186,6 +186,7 @@ label.fh{display:block}
 </g></symbol></defs></svg>
 
 <script src="cocina/config.js"></script>
+<script src="pago.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 {
@@ -305,8 +306,8 @@ function drawPedido(){
  ${t==="domicilio"?`<label class="fh" for="f-dir">Dirección de entrega</label><input class="in" id="f-dir" data-f="dir" maxlength="120" autocomplete="street-address" value="${esc(me.dir)}" placeholder="Calle principal, número y transversal">
  <label class="fh" for="f-ref">Referencia</label><input class="in" id="f-ref" data-f="ref" maxlength="70" value="${esc(me.ref)}" placeholder="Ej. edificio azul, depto 3B">`:""}
  <h3 class="fh">¿Para cuándo?</h3><div class="pills">${HORAS.map(h=>`<button type="button" data-hora="${h}" aria-pressed="${h===me.hora}">${h}</button>`).join("")}</div>`}
- <button type="button" class="big red" id="send" style="margin-top:20px">Enviar pedido a la cocina · ${$$(tot)}</button>
- <p class="hint">Tu pedido entra directo a la pantalla de la cocina. ${t==="mesa"?"Pagas al final en tu mesa.":t==="domicilio"?"Pagas al recibir: efectivo o transferencia.":"Pagas al retirar: efectivo o transferencia."}</p>`;
+ <button type="button" class="big red" id="send" style="margin-top:20px">${pagoOn?"Pagar y enviar a la cocina":"Enviar pedido a la cocina"} · ${$$(tot)}</button>
+ <p class="hint">${pagoOn?"Pagas aquí mismo con tarjeta (Visa, Mastercard, Diners o Discover) o con tu saldo Payphone. Tu pedido entra a la cocina en cuanto se confirma el pago.":"Tu pedido entra directo a la pantalla de la cocina. "+(t==="mesa"?"Pagas al final en tu mesa.":t==="domicilio"?"Pagas al recibir: efectivo o transferencia.":"Pagas al retirar: efectivo o transferencia.")}</p>`;
 }
 function valid(){
  const bad=[];const t=me.tipo;
@@ -318,16 +319,23 @@ function valid(){
 }
 
 /* ---------- enviar ---------- */
-let sending=false;
+let sending=false,pagoOn=false;
+if(window.PicoPago)PicoPago.activo().then(v=>{pagoOn=v;if(tab==="pedido")drawPedido()});
 async function send(){
  if(sending||!cart.length||!valid())return;sending=true;
  const btn=$("#send");btn.disabled=true;btn.textContent="Enviando…";
+ if(window.PicoPago)pagoOn=await PicoPago.activo();
  const t=me.tipo,tel=me.tel.replace(/[^\d+ ]/g,"").trim().slice(0,20);
  const row={mesa:t==="mesa"?me.mesa:t==="llevar"?"LLEVAR":"DOMICILIO",nombre:me.nombre.trim().slice(0,40),
   items:cart.map(c=>({n:c.n,o:c.o||"",nt:c.nt||"",q:c.q,p:c.p})),total:Math.round(cart.reduce((s,c)=>s+c.p*c.q,0)*100)/100,estado:"nuevo",
   tipo:t,telefono:t==="mesa"?"":tel,direccion:t==="domicilio"?(me.dir.trim()+(me.ref.trim()?" · "+me.ref.trim():"")).slice(0,200):"",hora:t==="mesa"?"":me.hora};
  try{
   let id;
+  if(pagoOn){ // primero se paga; la cocina lo recibe cuando el servidor confirma el pago
+   btn.textContent="Abriendo el pago…";
+   const local={tipo:t,mesa:row.mesa,hora:row.hora,items:row.items,total:row.total};
+   await PicoPago.iniciar({origen:"app",tipo:t,mesa:me.mesa,nombre:row.nombre,telefono:row.telefono,direccion:row.direccion,hora:row.hora,items:row.items.map(({n,o,nt,q})=>({n,o,nt,q}))},local);
+  }
   if(sb){
    let r=await sb.from("pedidos").insert(row).select("id").single();
    if(r.error&&/column/i.test(r.error.message||"")){ // la cocina aún no tiene las columnas nuevas
@@ -337,8 +345,8 @@ async function send(){
   orders.unshift({id,demo:!sb,t:Date.now(),tipo:t,mesa:row.mesa,hora:row.hora,items:row.items,total:row.total,estado:"nuevo"});
   cart.length=0;sending=false;refresh();go("mis");watchAll();
  }catch(err){
-  sending=false;btn.disabled=false;btn.textContent="Enviar pedido a la cocina";
-  openSheet(`<div class="body pg"><h2>No se pudo enviar</h2>${pico("Uy, no logré conectar con la cocina. Revisa tu internet y vuelve a intentar.")}<button type="button" class="big red" id="retry" style="margin-top:12px">Intentar de nuevo</button></div>`);
+  sending=false;btn.disabled=false;btn.textContent=pagoOn?"Pagar y enviar a la cocina":"Enviar pedido a la cocina";
+  openSheet(`<div class="body pg"><h2>${pagoOn?"No se pudo abrir el pago":"No se pudo enviar"}</h2>${pico(pagoOn?"Uy, no logré abrir la página de pago. No se te cobró nada. Revisa tu internet y vuelve a intentar.":"Uy, no logré conectar con la cocina. Revisa tu internet y vuelve a intentar.")}<button type="button" class="big red" id="retry" style="margin-top:12px">Intentar de nuevo</button></div>`);
  }
 }
 
@@ -408,5 +416,20 @@ try{if("serviceWorker" in navigator&&location.protocol==="https:"&&!window.claud
 
 const mesaHash=(location.hash.match(/^#mesa-(\d{1,3})$/)||[])[1];if(mesaHash){me.tipo="mesa";me.mesa=mesaHash}
 drawList();obs();refreshBar();watchAll();poll();
+// ---- regreso desde la página de pago ----
+const vuelta=window.PicoPago&&PicoPago.retorno();
+if(vuelta){
+ const corto=String(vuelta.pedido).slice(0,8).toUpperCase();
+ if(vuelta.estado==="ok"){
+  if(vuelta.pend&&vuelta.pend.extra&&!orders.some(o=>o.id===vuelta.pedido))orders.unshift(Object.assign({id:vuelta.pedido,t:Date.now(),estado:"nuevo"},vuelta.pend.extra));
+  cart.length=0;refresh();go("mis");watchAll();
+  openSheet(`<div class="body pg"><h2>¡Pago recibido!</h2>${pico("¡Gracias, compa! Ya pagaste y tu pedido ya está en la cocina.")}<button type="button" class="big red" data-close style="margin-top:12px">Ver cómo va</button></div>`);
+ }else if(vuelta.estado==="revisar"){
+  openSheet(`<div class="body pg"><h2>Pago recibido, falta avisar</h2>${pico("Tu pago sí entró, pero no logré avisarle a la cocina. Muéstrale este código al personal:")}<p style="font-size:28px;font-weight:800;text-align:center;letter-spacing:2px">${esc(corto)}</p></div>`);
+ }else{
+  go("pedido");
+  openSheet(`<div class="body pg"><h2>El pago no pasó</h2>${pico("No se te cobró nada y tu pedido todavía no llega a la cocina. Tu carrito sigue aquí para intentarlo otra vez.")}<button type="button" class="big red" data-close style="margin-top:12px">Volver a mi pedido</button></div>`);
+ }
+}
 }
 </script>
