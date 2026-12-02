@@ -197,7 +197,7 @@ async function enviar(yCobrar) {
     cart = []; $("#nombre").value = ""; $("#mesa").value = ""; pintarCart();
     visto.add(id);
     await cargarCola();
-    msg("Enviado a la cocina.");
+    msg(DB.demo ? "Enviado. Míralo en la cocina de prueba y en \"Por cobrar\"." : "Enviado a la cocina. Está en \"Por cobrar\".");
     if (yCobrar) { const v = POR.find(x => x.id === id); if (v) cobrar(v); }
   } catch (e) { falla(e); }
   bs.forEach(b => b.disabled = false);

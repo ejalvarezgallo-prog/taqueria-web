@@ -186,7 +186,7 @@ function Demo() {
   const KEY = "pico-sistema-demo";
   let s;
   try { s = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
-  if (!s || !s.productos) s = semilla();
+  if (!s || !s.productos) { s = semilla(); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
   const subs = [];
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} subs.forEach(f => setTimeout(f, 50)); };
   const id = () => s.seq++;
@@ -222,17 +222,11 @@ function Demo() {
       caja_id: pagado && caja ? caja.id : null, cliente: {}, anulada: false, motivo: "", inventario: false, usuario: "" };
     s.ventas.push(v); descontar(v); return v;
   }
-  // la "cocina" de prueba va avanzando los pedidos
-  setInterval(() => {
-    let cambio = false;
-    s.ventas.forEach(v => {
-      if (v.anulada) return;
-      const min = (Date.now() - new Date(v.creado)) / 60000;
-      const e = min > 12 ? "entregado" : min > 7 ? "listo" : min > 1 ? "preparando" : "nuevo";
-      if (v.estado !== e && ["nuevo","preparando","listo"].includes(v.estado)) { v.estado = e; cambio = true; }
-    });
-    if (cambio) save();
-  }, 15000);
+  // la cocina de prueba (/cocina/?demo, otra pestaña) cambia los estados: recargar
+  addEventListener("storage", e => {
+    if (e.key !== KEY || !e.newValue) return;
+    try { const n = JSON.parse(e.newValue); if (n && n.productos) { s = n; subs.forEach(f => setTimeout(f, 50)); } } catch (x) {}
+  });
 
   return {
     demo: true,
