@@ -99,6 +99,11 @@ label.fh{display:block}
 .seg svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .seg button[aria-pressed=true]{background:var(--grn);border-color:var(--grn);color:#fff}
 .hint{color:var(--soft);font-size:14px;margin:8px 0 0}
+.domi{background:var(--grn);color:#fff;border-radius:14px;padding:12px 14px;font-weight:700;display:flex;gap:8px;align-items:center}
+.geo{width:100%;margin-top:4px;border:2px dashed var(--grn);background:var(--card);color:var(--ink);border-radius:14px;padding:12px;font:700 15px "Work Sans";cursor:pointer}
+.geo.ok{border-style:solid;background:var(--grn);color:#fff}.geo.bad{border-color:#c8102e}
+.gst{font-size:13px;margin:6px 0 0;color:var(--soft)}.gst.err{color:#c8102e;font-weight:600}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .demo{background:var(--tint);border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600;margin-bottom:12px}
 .pico{display:flex;gap:10px;align-items:flex-end;margin:6px 0 4px}
 .pico svg{width:64px;height:76px;flex:none}
@@ -238,10 +243,18 @@ const $$=v=>"$"+(+v).toFixed(2).replace(".",",");
 const D={};M.forEach((s,a)=>s.items.forEach((it,b)=>D[a+"-"+b]=it));
 const ls={get(k,d){try{const v=localStorage.getItem("pico_"+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem("pico_"+k,JSON.stringify(v))}catch(e){}}};
 const cart=ls.get("cart",[]).filter(c=>D[c.k]);
-const me=Object.assign({tipo:"llevar",nombre:"",tel:"",dir:"",ref:"",mesa:"",hora:"Lo antes posible"},ls.get("me",{}));
+const me=Object.assign({tipo:"domicilio",nombre:"",tel:"",dir:"",ref:"",mesa:"",hora:"Lo antes posible",sector:"",dtipo:"Casa",prin:"",sec:"",geo:null},ls.get("me",{}));
+me.tipo="domicilio";
+/* Solo entregas dentro de Quito (urbano + valles cercanos) */
+const QUITO={s:-0.40,n:0.03,w:-78.60,e:-78.33};
+const enQuito=g=>!!g&&g.lat>=QUITO.s&&g.lat<=QUITO.n&&g.lng>=QUITO.w&&g.lng<=QUITO.e;
+if(me.geo&&!enQuito(me.geo))me.geo=null;
+const SECTORES=["Carcelén","Comité del Pueblo","Ponceano","Kennedy","Cotocollao","Condado","El Inca","Jipijapa","Iñaquito","Batán","Bellavista","Quito Tenis","González Suárez","La Carolina","La Mariscal","Floresta","Guápulo","La Vicentina","Centro Histórico","San Juan","América","Las Casas","La Gasca","Miraflores","Chimbacalle","La Magdalena","Villaflora","Solanda","Chillogallo","Quitumbe","Cumbayá","Tumbaco","Conocoto","San Rafael","Pomasqui","Calderón"];
+const armarDir=()=>[me.sector.trim(),me.prin.trim()+(me.sec.trim()?" y "+me.sec.trim():""),me.dtipo].filter(Boolean).join(", ");
+const DTIPOS=["Casa","Departamento","Oficina"];
 let orders=ls.get("orders",[]);
 const IC={llevar:'<path d="M5 8h14l-1.2 11.1a1 1 0 0 1-1 .9H7.2a1 1 0 0 1-1-.9z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',domicilio:'<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',mesa:'<path d="M4 10h16M6 10v9M18 10v9"/><path d="M7 10V6h10v4"/>'};
-const TIPOS={llevar:"Para llevar",domicilio:"A domicilio",mesa:"Estoy en el local"};
+const TIPOS={llevar:"Para llevar",domicilio:"A domicilio",mesa:"Estoy en el local"}; // los antiguos se siguen mostrando en "Mis pedidos"
 const HORAS=["Lo antes posible","En 30 min","En 1 hora"];
 const pico=t=>`<div class="pico"><svg viewBox="0 0 200 240" aria-hidden="true"><use href="#pico"/></svg><div class="bub">${t}</div></div>`;
 const thumb=it=>it.i?`<div class="thumb"><img loading="lazy" src="img/${it.i}.webp" alt=""></div>`:`<div class="thumb no"><img src="img/logo.webp" alt=""></div>`;
@@ -295,24 +308,30 @@ function drawPedido(){
  <h2>Tu pedido</h2>
  ${cart.map((c,i)=>`<div class="line"><div class="t"><b>${esc(c.n)}</b>${c.o||c.nt?`<small>${esc([c.o,c.nt].filter(Boolean).join(" · "))}</small>`:""}</div><div class="step"><button type="button" data-cq="${i}" data-d="-1" aria-label="Menos">−</button><output>${c.q}</output><button type="button" data-cq="${i}" data-d="1" aria-label="Más">+</button></div><span class="p">${$$(c.p*c.q)}</span></div>`).join("")}
  <div class="tot"><span>Total</span><span>${$$(tot)}</span></div>
- ${t==="domicilio"?`<p class="hint" style="margin-top:0">El costo del envío te lo confirmamos por llamada según tu zona.</p>`:""}
- <h3 class="fh">¿Cómo lo quieres?</h3>
- <div class="seg">${Object.keys(TIPOS).map(k=>`<button type="button" data-tipo="${k}" aria-pressed="${k===t}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>${TIPOS[k]}</button>`).join("")}</div>
- ${t==="mesa"?`<label class="fh" for="f-mesa">Número de mesa</label><input class="in" id="f-mesa" data-f="mesa" inputmode="numeric" maxlength="3" value="${esc(me.mesa)}" placeholder="Viene en tu mesa">
- <label class="fh" for="f-nombre">Tu nombre (opcional)</label><input class="in" id="f-nombre" data-f="nombre" maxlength="30" autocomplete="given-name" value="${esc(me.nombre)}" placeholder="Ej. Andrea">`
- :`<label class="fh" for="f-nombre">Tu nombre</label><input class="in" id="f-nombre" data-f="nombre" maxlength="30" autocomplete="name" value="${esc(me.nombre)}" placeholder="Ej. Andrea Pérez">
+ <p class="hint" style="margin-top:0">El costo del envío te lo confirmamos por llamada según tu zona.</p>
+ <div class="domi">🛵 Solo entregas a domicilio dentro de Quito</div>
+ <label class="fh" for="f-nombre">Tu nombre</label><input class="in" id="f-nombre" data-f="nombre" maxlength="30" autocomplete="name" value="${esc(me.nombre)}" placeholder="Ej. Andrea Pérez">
  <label class="fh" for="f-tel">Tu celular</label><input class="in" id="f-tel" data-f="tel" type="tel" inputmode="tel" maxlength="15" autocomplete="tel" value="${esc(me.tel)}" placeholder="09 1234 5678">
- ${t==="domicilio"?`<label class="fh" for="f-dir">Dirección de entrega</label><input class="in" id="f-dir" data-f="dir" maxlength="120" autocomplete="street-address" value="${esc(me.dir)}" placeholder="Calle principal, número y transversal">
- <label class="fh" for="f-ref">Referencia</label><input class="in" id="f-ref" data-f="ref" maxlength="70" value="${esc(me.ref)}" placeholder="Ej. edificio azul, depto 3B">`:""}
- <h3 class="fh">¿Para cuándo?</h3><div class="pills">${HORAS.map(h=>`<button type="button" data-hora="${h}" aria-pressed="${h===me.hora}">${h}</button>`).join("")}</div>`}
+ <h3 class="fh">Tu ubicación (obligatoria)</h3>
+ <button type="button" class="geo${me.geo?" ok":""}" id="geoBtn">${me.geo?"✓ Ubicación guardada · actualizar":"📍 Usar mi ubicación"}</button>
+ <p class="gst" id="geoSt">${me.geo?"Tenemos tu ubicación dentro de Quito.":"La necesitamos para que el repartidor llegue directo."}</p>
+ <label class="fh" for="f-sector">Sector</label><input class="in" id="f-sector" data-f="sector" list="quitoSectores" maxlength="40" value="${esc(me.sector)}" placeholder="Ej. La Carolina, Cumbayá">
+ <datalist id="quitoSectores">${SECTORES.map(x=>`<option value="${x}">`).join("")}</datalist>
+ <h3 class="fh">¿Es casa, departamento u oficina?</h3>
+ <div class="pills">${DTIPOS.map(x=>`<button type="button" data-dtipo="${x}" aria-pressed="${x===me.dtipo}">${x}</button>`).join("")}</div>
+ <div class="row2"><div><label class="fh" for="f-prin">Calle principal</label><input class="in" id="f-prin" data-f="prin" maxlength="60" value="${esc(me.prin)}" placeholder="Ej. Av. Amazonas N34-12"></div>
+ <div><label class="fh" for="f-sec">Calle secundaria</label><input class="in" id="f-sec" data-f="sec" maxlength="60" value="${esc(me.sec)}" placeholder="Ej. Mariana de Jesús"></div></div>
+ <label class="fh" for="f-ref">Referencia (opcional)</label><input class="in" id="f-ref" data-f="ref" maxlength="70" value="${esc(me.ref)}" placeholder="Ej. edificio azul, depto 3B">
+ <h3 class="fh">¿Para cuándo?</h3><div class="pills">${HORAS.map(h=>`<button type="button" data-hora="${h}" aria-pressed="${h===me.hora}">${h}</button>`).join("")}</div>
  <button type="button" class="big red" id="send" style="margin-top:20px">Enviar pedido a la cocina · ${$$(tot)}</button>
- <p class="hint">Tu pedido entra directo a la pantalla de la cocina. ${t==="mesa"?"Pagas al final en tu mesa.":t==="domicilio"?"Pagas al recibir: efectivo o transferencia.":"Pagas al retirar: efectivo o transferencia."}</p>`;
+ <p class="hint">Tu pedido entra directo a la pantalla de la cocina. Pagas al recibir: efectivo o transferencia. Tus datos quedan guardados para tu próximo pedido.</p>`;
 }
 function valid(){
- const bad=[];const t=me.tipo;
- if(t==="mesa"){if(!/^\d{1,3}$/.test(me.mesa))bad.push("f-mesa")}
- else{if(me.nombre.trim().length<2)bad.push("f-nombre");if(me.tel.replace(/\D/g,"").length<9)bad.push("f-tel");if(t==="domicilio"&&me.dir.trim().length<6)bad.push("f-dir")}
- document.querySelectorAll("#v-pedido .in").forEach(i=>i.classList.toggle("bad",bad.includes(i.id)));
+ const bad=[];
+ if(me.nombre.trim().length<2)bad.push("f-nombre");if(me.tel.replace(/\D/g,"").length<9)bad.push("f-tel");
+ if(!enQuito(me.geo)){bad.push("geoBtn");geoMsg("Toca “Usar mi ubicación”: es obligatoria y solo entregamos en Quito.",true)}
+ if(me.sector.trim().length<3)bad.push("f-sector");if(me.prin.trim().length<3)bad.push("f-prin");if(me.sec.trim().length<3)bad.push("f-sec");
+ document.querySelectorAll("#v-pedido .in,#geoBtn").forEach(i=>i.classList.toggle("bad",bad.includes(i.id)));
  if(bad.length){const el=$("#"+bad[0]);el.focus();el.scrollIntoView({block:"center",behavior:"smooth"})}
  return !bad.length;
 }
@@ -322,10 +341,11 @@ let sending=false;
 async function send(){
  if(sending||!cart.length||!valid())return;sending=true;
  const btn=$("#send");btn.disabled=true;btn.textContent="Enviando…";
- const t=me.tipo,tel=me.tel.replace(/[^\d+ ]/g,"").trim().slice(0,20);
+ me.tipo="domicilio";me.dir=armarDir();save();
+ const t="domicilio",tel=me.tel.replace(/[^\d+ ]/g,"").trim().slice(0,20);
  const row={mesa:t==="mesa"?me.mesa:t==="llevar"?"LLEVAR":"DOMICILIO",nombre:me.nombre.trim().slice(0,40),
   items:cart.map(c=>({n:c.n,o:c.o||"",nt:c.nt||"",q:c.q,p:c.p})),total:Math.round(cart.reduce((s,c)=>s+c.p*c.q,0)*100)/100,estado:"nuevo",
-  tipo:t,telefono:t==="mesa"?"":tel,direccion:t==="domicilio"?(me.dir.trim()+(me.ref.trim()?" · "+me.ref.trim():"")).slice(0,200):"",hora:t==="mesa"?"":me.hora};
+  tipo:t,telefono:t==="mesa"?"":tel,direccion:(me.dir+(me.ref.trim()?" · Ref: "+me.ref.trim():"")+" · GPS "+me.geo.lat.toFixed(5)+","+me.geo.lng.toFixed(5)+" https://maps.google.com/?q="+me.geo.lat.toFixed(5)+","+me.geo.lng.toFixed(5)).slice(0,300),hora:me.hora};
  try{
   let id;
   if(sb){
@@ -377,6 +397,19 @@ async function poll(){
 }
 setInterval(poll,20000);
 
+/* ---------- ubicación ---------- */
+function geoMsg(m,err){const e=$("#geoSt");if(e){e.textContent=m;e.classList.toggle("err",!!err)}}
+function pedirGeo(){
+ const b=$("#geoBtn");
+ if(!navigator.geolocation){geoMsg("Tu teléfono no permite compartir la ubicación. Prueba desde otro navegador.",true);return}
+ b.disabled=true;b.textContent="Buscando tu ubicación…";geoMsg("Acepta el permiso de ubicación cuando te lo pida.");
+ navigator.geolocation.getCurrentPosition(pos=>{
+  const g={lat:pos.coords.latitude,lng:pos.coords.longitude};b.disabled=false;
+  if(!enQuito(g)){me.geo=null;save();b.className="geo bad";b.textContent="📍 Intentar de nuevo";geoMsg("Esa ubicación está fuera de Quito. Por ahora solo entregamos dentro de Quito.",true);return}
+  me.geo=g;save();b.className="geo ok";b.textContent="✓ Ubicación guardada · actualizar";geoMsg("Listo, estás dentro de Quito.");
+ },err=>{b.disabled=false;b.className="geo bad";b.textContent="📍 Usar mi ubicación";geoMsg(err&&err.code===1?"Bloqueaste la ubicación. Actívala en los ajustes del navegador para poder pedir.":"No pudimos obtener tu ubicación. Revisa que el GPS esté prendido e intenta otra vez.",true)},{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
+}
+
 /* ---------- eventos ---------- */
 document.addEventListener("click",e=>{
  const t=e.target;let el;
@@ -389,7 +422,8 @@ document.addEventListener("click",e=>{
  if(t.closest("#addB")){const it=D[cur.k],nt=$("#nota").value.trim().slice(0,80);const f=cart.find(c=>c.k===cur.k&&c.o===cur.o&&c.nt===nt);f?f.q+=cur.q:cart.push({k:cur.k,n:it.n,p:it.p,o:cur.o,nt,q:cur.q});closeSheet();refresh();const b=$("#cartbar");b.classList.remove("bump");void b.offsetWidth;b.classList.add("bump");return}
  if(t.closest("#cartbar"))return go("pedido");
  if(el=t.closest("[data-cq]")){const c=cart[el.dataset.cq];c.q+= +el.dataset.d;if(c.q<=0)cart.splice(el.dataset.cq,1);refresh();return}
- if(el=t.closest("[data-tipo]")){me.tipo=el.dataset.tipo;save();drawPedido();return}
+ if(t.closest("#geoBtn"))return pedirGeo();
+ if(el=t.closest("[data-dtipo]")){me.dtipo=el.dataset.dtipo;save();el.parentNode.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b===el));return}
  if(el=t.closest("[data-hora]")){me.hora=el.dataset.hora;save();el.parentNode.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b===el));return}
  if(t.closest("#send"))return send();
  if(t.closest("#retry")){closeSheet();go("pedido");return}
@@ -406,7 +440,7 @@ $("#instBtn").addEventListener("click",async()=>{if(!deferred)return go("local")
 if(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)$("#howInst").hidden=true;
 try{if("serviceWorker" in navigator&&location.protocol==="https:"&&!window.claude)navigator.serviceWorker.register("pedir-sw.js").catch(()=>{})}catch(e){}
 
-const mesaHash=(location.hash.match(/^#mesa-(\d{1,3})$/)||[])[1];if(mesaHash){me.tipo="mesa";me.mesa=mesaHash}
+
 drawList();obs();refreshBar();watchAll();poll();
 }
 </script>
