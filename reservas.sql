@@ -73,11 +73,11 @@ declare v_hora time; otra text;
 begin
   if new.estado not in ('pendiente','confirmada','llego') or new.mesa in ('', 'Mesa que esté libre') then return new; end if;
   begin v_hora := new.hora::time; exception when others then raise exception 'hora_invalida'; end;
-  perform pg_advisory_xact_lock(hashtext(new.fecha::text || '|' || new.mesa));
+  perform pg_advisory_xact_lock(hashtext('reserva|' || new.mesa));
   select r.hora into otra from public.reservas r
-   where r.fecha = new.fecha and r.mesa = new.mesa and r.id <> new.id
+   where r.fecha between new.fecha - 1 and new.fecha + 1 and r.mesa = new.mesa and r.id <> new.id
      and r.estado in ('pendiente','confirmada','llego')
-     and abs(extract(epoch from (r.hora::time - v_hora))) < 7200
+     and abs(extract(epoch from ((r.fecha + r.hora::time) - (new.fecha + v_hora)))) < 7200
    limit 1;
   if otra is not null then
     raise exception 'mesa_ocupada: % ya está reservada a las % (cada reserva dura 2 horas)', new.mesa, otra;
