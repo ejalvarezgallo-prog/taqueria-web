@@ -22,11 +22,11 @@ create table if not exists public.personal (
 );
 do $$
 declare
-  -- >>> CAMBIA ESTE CORREO POR EL TUYO (el del dueño) <<<
-  dueno text := lower(trim('CORREO-DEL-DUENO@ejemplo.com'));
+  -- Correo del dueño (inventado; créalo en Authentication > Users con tu clave). Puedes cambiarlo.
+  dueno text := lower(trim('dueno@picodegallo.com'));
 begin
   if dueno like 'correo-del-dueno%' or position('@' in dueno) = 0 then
-    raise exception 'Primero cambia CORREO-DEL-DUENO@ejemplo.com (arriba, en la parte 1) por tu correo y vuelve a darle Run.';
+    raise exception 'Falta el correo del dueño en la parte 1.';
   end if;
   insert into public.personal (email, rol) values (dueno, 'admin')
     on conflict (email) do update set rol = 'admin';
