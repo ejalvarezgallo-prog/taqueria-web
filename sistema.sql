@@ -9,7 +9,9 @@
 
 
 -- ---------- 1. Personal que puede entrar al sistema ----------
--- Todos los usuarios que ya existen (los de la cocina) quedan como "admin".
+-- "admin" = el dueño: ve y corrige todo (ganancias, gastos, sueldos).
+-- "cajero" = toma comandas, cobra, abre/cierra caja e inventario. No ve plata del negocio.
+-- Los usuarios que ya existen (la cuenta de la cocina) quedan como "cajero".
 -- Para agregar a alguien: créalo en Authentication > Users y luego corre
 --   insert into public.personal (email, rol) values ('correo@ejemplo.com', 'cajero');
 create table if not exists public.personal (
@@ -18,9 +20,22 @@ create table if not exists public.personal (
   rol    text not null default 'cajero' check (rol in ('admin','cajero')),
   creado timestamptz not null default now()
 );
-insert into public.personal (email, rol)
-  select lower(email), 'admin' from auth.users where email is not null
-  on conflict (email) do nothing;
+do $$
+declare
+  -- >>> CAMBIA ESTE CORREO POR EL TUYO (el del dueño) <<<
+  dueno text := lower(trim('CORREO-DEL-DUENO@ejemplo.com'));
+begin
+  if dueno like 'correo-del-dueno%' or position('@' in dueno) = 0 then
+    raise exception 'Primero cambia CORREO-DEL-DUENO@ejemplo.com (arriba, en la parte 1) por tu correo y vuelve a darle Run.';
+  end if;
+  insert into public.personal (email, rol) values (dueno, 'admin')
+    on conflict (email) do update set rol = 'admin';
+  -- Nadie más queda como dueño (por si antes la cocina quedó como admin).
+  update public.personal set rol = 'cajero' where rol = 'admin' and email <> dueno;
+  insert into public.personal (email, rol)
+    select lower(email), 'cajero' from auth.users where email is not null
+    on conflict (email) do nothing;
+end $$;
 
 create or replace function public.es_personal() returns boolean
 language sql stable security definer set search_path = public as $$
@@ -267,6 +282,9 @@ create or replace function public.anular_venta(vid uuid, p_motivo text) returns 
 language plpgsql security definer set search_path = public as $$
 begin
   if not public.es_personal() then raise exception 'sin permiso'; end if;
+  if not public.es_admin() and exists (select 1 from public.ventas where id = vid and pagado) then
+    raise exception 'Solo el dueño puede anular una comanda ya cobrada';
+  end if;
   update public.ventas set anulada = true, motivo = left(coalesce(nullif(p_motivo, ''), 'Anulada'), 120) where id = vid;
   perform public.devolver_inventario(vid);
   update public.pedidos set estado = 'cancelado' where id = vid and estado <> 'cancelado';
@@ -282,23 +300,80 @@ grant execute on function public.es_personal() to authenticated;
 grant execute on function public.es_admin() to authenticated;
 
 
--- ---------- 8. Permisos: solo el personal ve y cambia estas tablas ----------
+-- ---------- 8. Permisos ----------
+-- Todo el personal puede VER. Solo el dueño (admin) puede CAMBIAR o BORRAR ventas,
+-- cierres de caja, movimientos, menú y recetas. Los cajeros cobran, abren y cierran
+-- caja con las funciones de abajo, que no dejan tocar lo que ya pasó.
 do $$
-declare t text;
+declare t text; p text;
 begin
   foreach t in array array['personal','productos','insumos','recetas','movimientos','cajas','caja_movs','ventas'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon', t);
     execute format('grant select, insert, update, delete on public.%I to authenticated', t);
-    execute format('drop policy if exists "personal lee" on public.%I', t);
-    execute format('drop policy if exists "personal escribe" on public.%I', t);
+    foreach p in array array['personal lee','personal escribe','personal agrega','personal edita','admin escribe'] loop
+      execute format('drop policy if exists %I on public.%I', p, t);
+    end loop;
     execute format('create policy "personal lee" on public.%I for select to authenticated using (public.es_personal())', t);
-    if t = 'personal' then
-      execute format('create policy "personal escribe" on public.%I for all to authenticated using (public.es_admin()) with check (public.es_admin())', t);
-    else
-      execute format('create policy "personal escribe" on public.%I for all to authenticated using (public.es_personal()) with check (public.es_personal())', t);
-    end if;
+    execute format('create policy "admin escribe" on public.%I for all to authenticated using (public.es_admin()) with check (public.es_admin())', t);
   end loop;
+  -- Lo que sí puede hacer un cajero directamente:
+  create policy "personal agrega" on public.insumos for insert to authenticated with check (public.es_personal());
+  create policy "personal edita" on public.insumos for update to authenticated using (public.es_personal()) with check (public.es_personal());
+  create policy "personal agrega" on public.movimientos for insert to authenticated
+    with check (public.es_personal() and tipo in ('compra','merma','ajuste') and venta_id is null);
+  create policy "personal agrega" on public.caja_movs for insert to authenticated
+    with check (public.es_personal() and exists (select 1 from public.cajas c where c.id = caja_id and c.cerrada is null));
+end $$;
+
+-- Abrir caja (y pasarle los pagos en línea de hoy que llegaron sin caja).
+create or replace function public.abrir_caja(p_fondo numeric) returns public.cajas
+language plpgsql security definer set search_path = public as $$
+declare c public.cajas;
+begin
+  if not public.es_personal() then raise exception 'sin permiso'; end if;
+  if p_fondo is null or p_fondo < 0 then raise exception 'fondo'; end if;
+  insert into public.cajas (fondo, abrio) values (round(p_fondo, 2), coalesce(auth.jwt() ->> 'email', '')) returning * into c;
+  update public.ventas set caja_id = c.id
+   where caja_id is null and pagado and creado >= date_trunc('day', now() at time zone 'America/Guayaquil') at time zone 'America/Guayaquil';
+  return c;
+end $$;
+
+-- Cobrar una comanda: solo si está sin cobrar y hay caja abierta.
+create or replace function public.cobrar_venta(vid uuid, p_metodo text, p_recibido numeric, p_cliente jsonb) returns public.ventas
+language plpgsql security definer set search_path = public as $$
+declare v public.ventas; cid bigint;
+begin
+  if not public.es_personal() then raise exception 'sin permiso'; end if;
+  if p_metodo not in ('efectivo','tarjeta','transferencia','otro') then raise exception 'metodo'; end if;
+  select id into cid from public.cajas where cerrada is null order by id desc limit 1;
+  if cid is null then raise exception 'sin_caja'; end if;
+  update public.ventas set metodo = p_metodo, recibido = case when p_metodo = 'efectivo' then p_recibido end,
+         cliente = coalesce(p_cliente, '{}'), pagado = true, pagado_en = now(), caja_id = cid,
+         usuario = coalesce(auth.jwt() ->> 'email', '')
+   where id = vid and not pagado and not anulada
+  returning * into v;
+  if not found then raise exception 'ya_cobrada'; end if;
+  return v;
+end $$;
+
+-- Cerrar caja: el efectivo esperado lo calcula la base, no la pantalla.
+create or replace function public.cerrar_caja(cid bigint, p_contado numeric, p_notas text) returns numeric
+language plpgsql security definer set search_path = public as $$
+declare f numeric; esp numeric;
+begin
+  if not public.es_personal() then raise exception 'sin permiso'; end if;
+  select fondo into f from public.cajas where id = cid and cerrada is null for update;
+  if not found then raise exception 'ya_cerrada'; end if;
+  esp := f
+    + coalesce((select sum(total) from public.ventas where caja_id = cid and pagado and not anulada and metodo = 'efectivo'), 0)
+    + coalesce((select sum(monto) from public.caja_movs where caja_id = cid and tipo = 'ingreso'), 0)
+    - coalesce((select sum(monto) from public.caja_movs where caja_id = cid and tipo = 'gasto'), 0)
+    - coalesce((select sum(monto) from public.gastos where caja_id = cid), 0);
+  update public.cajas set cerrada = now(), esperado = round(esp, 2), contado = round(p_contado, 2),
+         notas = left(coalesce(p_notas, ''), 200), cerro = coalesce(auth.jwt() ->> 'email', '')
+   where id = cid;
+  return round(esp, 2);
 end $$;
 
 -- Aviso en vivo cuando cambian las ventas (para que todas las pantallas se actualicen).
@@ -355,6 +430,12 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.gastos_caja(bigint) from public, anon;
 grant execute on function public.gastos_caja(bigint) to authenticated;
+revoke all on function public.abrir_caja(numeric) from public, anon;
+revoke all on function public.cobrar_venta(uuid, text, numeric, jsonb) from public, anon;
+revoke all on function public.cerrar_caja(bigint, numeric, text) from public, anon;
+grant execute on function public.abrir_caja(numeric) to authenticated;
+grant execute on function public.cobrar_venta(uuid, text, numeric, jsonb) to authenticated;
+grant execute on function public.cerrar_caja(bigint, numeric, text) to authenticated;
 
 do $$
 declare t text;

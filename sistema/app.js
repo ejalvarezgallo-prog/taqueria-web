@@ -438,8 +438,8 @@ async function vCaja() {
     if (isNaN(c) || c < 0) return msg("Escribe el efectivo contado.", true);
     if (POR.length && !confirm(`Hay ${POR.length} comandas sin cobrar. ¿Cerrar la caja de todos modos?`)) return;
     try {
-      await DB.cerrarCaja(CAJA.id, R.esperado, r2(c), $("#cnotas").value.trim());
-      const cerrada = { ...CAJA, cerrada: new Date().toISOString(), esperado: R.esperado, contado: r2(c), notas: $("#cnotas").value.trim(), cerro: YO.email };
+      const esp = await DB.cerrarCaja(CAJA.id, R.esperado, r2(c), $("#cnotas").value.trim());
+      const cerrada = { ...CAJA, cerrada: new Date().toISOString(), esperado: esp != null ? +esp : R.esperado, contado: r2(c), notas: $("#cnotas").value.trim(), cerro: YO.email };
       CAJA = null; pintarCaja(); msg("Caja cerrada.");
       imprimirCierre(cerrada, R); vCaja();
     } catch (x) { falla(x); }

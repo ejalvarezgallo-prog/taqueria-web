@@ -81,24 +81,15 @@ function Supa(sb) {
         p_telefono: x.telefono || "", p_direccion: x.direccion || "", p_hora: x.hora || "" }));
     },
     async cobrar(id, c) {
-      const caja = await this.cajaAbierta();
-      if (!caja) throw new Error("sin_caja");
-      const rows = ok(await sb.from("ventas").update({
-        metodo: c.metodo, recibido: c.recibido ?? null, cliente: c.cliente || {}, pagado: true,
-        pagado_en: new Date().toISOString(), caja_id: caja.id, usuario: email
-      }).eq("id", id).eq("pagado", false).select());
-      if (!rows.length) throw new Error("ya_cobrada");
-      return rows[0];
+      return ok(await sb.rpc("cobrar_venta", { vid: id, p_metodo: c.metodo, p_recibido: c.recibido ?? null, p_cliente: c.cliente || {} }));
     },
     async anular(id, motivo) { ok(await sb.rpc("anular_venta", { vid: id, p_motivo: motivo })); },
 
     // ---- caja ----
     async cajaAbierta() { return ok(await sb.from("cajas").select("*").is("cerrada", null).maybeSingle()); },
     async abrirCaja(fondo) {
-      const c = ok(await sb.from("cajas").insert({ fondo, abrio: email }).select().single());
-      // pagos en línea que llegaron sin caja abierta
-      await sb.from("ventas").update({ caja_id: c.id }).is("caja_id", null).eq("pagado", true).gte("creado", hoy0().toISOString());
-      return c;
+      // también le pasa los pagos en línea de hoy que llegaron sin caja abierta
+      return ok(await sb.rpc("abrir_caja", { p_fondo: fondo }));
     },
     async cajaDetalle(id) {
       const [ventas, movs, gastos] = await Promise.all([
@@ -111,8 +102,7 @@ function Supa(sb) {
     },
     async cajaMov(cajaId, tipo, monto, concepto) { ok(await sb.from("caja_movs").insert({ caja_id: cajaId, tipo, monto, concepto, usuario: email })); },
     async cerrarCaja(id, esperado, contado, notas) {
-      const rows = ok(await sb.from("cajas").update({ cerrada: new Date().toISOString(), esperado, contado, notas, cerro: email }).eq("id", id).is("cerrada", null).select());
-      if (!rows.length) throw new Error("ya_cerrada");
+      return ok(await sb.rpc("cerrar_caja", { cid: id, p_contado: contado, p_notas: notas })); // la base calcula el esperado
     },
     async cajas() { return ok(await sb.from("cajas").select("*").order("abierta", { ascending: false }).limit(30)); },
     async cajaMovsRango(a, b) { return todo(() => sb.from("caja_movs").select("*").gte("creado", a.toISOString()).lt("creado", b.toISOString()).order("creado")); },
