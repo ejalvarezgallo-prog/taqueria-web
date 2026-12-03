@@ -9,7 +9,7 @@
 --
 -- Cómo correrlo: Supabase > SQL Editor > New query > pegar TODO > Run.
 -- Se puede correr varias veces sin dañar nada. Necesita que ya hayas corrido sistema.sql.
--- El número y la clave de CallMeBot se ponen después en el sistema
+-- Los números y las claves de CallMeBot (uno o varios celulares) se ponen después en el sistema
 -- (pestaña Reservas > Avisos por WhatsApp). Mientras no los pongas, no se envía nada.
 -- ============================================================
 
@@ -69,6 +69,8 @@ create table if not exists public.avisos (
   reservas boolean not null default true,
   activo   boolean not null default true
 );
+-- Varios celulares: cada uno activa CallMeBot y se agrega a esta lista [{nombre, telefono, apikey}].
+alter table public.avisos add column if not exists destinos jsonb not null default '[]';
 insert into public.avisos (id) values (1) on conflict (id) do nothing;
 alter table public.avisos enable row level security;
 revoke all on public.avisos from anon;
@@ -82,17 +84,28 @@ create policy "solo admin" on public.avisos for all to authenticated
 -- Nunca frena un pedido ni una reserva: si el aviso falla, el pedido entra igual.
 create or replace function public.avisar_whatsapp(p_texto text, p_tipo text default '') returns boolean
 language plpgsql security definer set search_path = public as $$
-declare a public.avisos;
+declare a public.avisos; d jsonb; n int := 0;
 begin
   select * into a from public.avisos where id = 1;
-  if not found or not a.activo or a.apikey = '' or a.telefono = '' then return false; end if;
+  if not found or not a.activo then return false; end if;
   if p_tipo = 'pedido' and not a.pedidos then return false; end if;
   if p_tipo = 'reserva' and not a.reservas then return false; end if;
-  perform net.http_get(
-    url := 'https://api.callmebot.com/whatsapp.php',
-    params := jsonb_build_object('phone', a.telefono, 'apikey', a.apikey, 'text', left(p_texto, 1200)),
-    timeout_milliseconds := 10000);
-  return true;
+  for d in
+    select value from jsonb_array_elements(case when jsonb_typeof(a.destinos) = 'array' then a.destinos else '[]' end)
+    union all
+    select jsonb_build_object('telefono', a.telefono, 'apikey', a.apikey) where a.telefono <> '' and a.apikey <> ''
+  loop
+    if coalesce(d ->> 'telefono', '') = '' or coalesce(d ->> 'apikey', '') = '' then continue; end if;
+    begin
+      perform net.http_get(
+        url := 'https://api.callmebot.com/whatsapp.php',
+        params := jsonb_build_object('phone', d ->> 'telefono', 'apikey', d ->> 'apikey', 'text', left(p_texto, 1200)),
+        timeout_milliseconds := 10000);
+      n := n + 1;
+    exception when others then null;
+    end;
+  end loop;
+  return n > 0;
 exception when others then
   return false;
 end $$;

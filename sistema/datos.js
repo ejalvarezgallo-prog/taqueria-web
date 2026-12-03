@@ -137,7 +137,7 @@ function Supa(sb) {
     },
     async estadoReserva(id, estado) { ok(await sb.from("reservas").update({ estado, usuario: email }).eq("id", id)); },
     async avisos() { return ok(await sb.from("avisos").select("*").eq("id", 1).maybeSingle()); },
-    async guardarAvisos(a) { ok(await sb.from("avisos").update({ telefono: a.telefono, apikey: a.apikey, pedidos: a.pedidos, reservas: a.reservas, activo: a.activo }).eq("id", 1)); },
+    async guardarAvisos(a) { ok(await sb.from("avisos").update({ destinos: a.destinos, telefono: "", apikey: "", pedidos: a.pedidos, reservas: a.reservas, activo: a.activo }).eq("id", 1)); },
     async probarAviso() { return ok(await sb.rpc("probar_aviso")); },
 
     // ---- en vivo ----
@@ -230,7 +230,7 @@ function Demo() {
   if (s && s.productos && !s.gastos) { s.empleados = []; s.gastos = []; }
   if (!s || !s.productos) { s = semilla(); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
   if (!s.reservas) s.reservas = [];
-  if (!s.avisos) s.avisos = { telefono: "", apikey: "", pedidos: true, reservas: true, activo: true };
+  if (!s.avisos) s.avisos = { destinos: [], telefono: "", apikey: "", pedidos: true, reservas: true, activo: true };
   const subs = [];
   let ult = "";
   const save = () => { try { ult = JSON.stringify(s); localStorage.setItem(KEY, ult); } catch (e) {} subs.forEach(f => setTimeout(f, 50)); };
@@ -301,7 +301,7 @@ function Demo() {
     async estadoReserva(rid, estado) { const r = s.reservas.find(x => x.id === rid); if (r) r.estado = estado; save(); },
     async avisos() { return cp(s.avisos); },
     async guardarAvisos(a) { s.avisos = { ...s.avisos, ...a }; save(); },
-    async probarAviso() { return !!(s.avisos.apikey && s.avisos.telefono); },
+    async probarAviso() { return (s.avisos.destinos || []).some(d => d.telefono && d.apikey); },
     simularWeb() {
       const pick = a => a[Math.floor(Math.random() * a.length)];
       const items = [];

@@ -1034,20 +1034,41 @@ function editarReserva(r) {
 }
 async function configurarAvisos() {
   let a; try { a = await DB.avisos(); } catch (e) { return msg("Falta correr reservas-avisos.sql en Supabase.", true); }
-  a = a || { telefono: "", apikey: "", pedidos: true, reservas: true, activo: true };
+  a = a || { pedidos: true, reservas: true, activo: true };
+  let lista = Array.isArray(a.destinos) ? a.destinos.map(d => ({ ...d })) : [];
+  if (a.telefono && a.apikey && !lista.some(d => d.telefono === a.telefono)) lista.unshift({ nombre: "", telefono: a.telefono, apikey: a.apikey });
+  if (!lista.length) lista.push({ nombre: "", telefono: "", apikey: "" });
   const w = ventana(`<form><h2>Avisos por WhatsApp</h2>
-    <p class="muted" style="margin:4px 0 10px">Te llega un WhatsApp cada vez que entra un pedido de la web, la app o el menú QR, o una reserva. Usa CallMeBot (gratis).</p>
-    <label>Tu WhatsApp <small>(con +593)</small><input id="at" type="tel" maxlength="20" value="${esc(a.telefono)}" placeholder="+593987866094"></label>
-    <label>Clave de CallMeBot <small>(el número que te mandó el bot)</small><input id="ak" maxlength="40" value="${esc(a.apikey)}" placeholder="123456" autocomplete="off"></label>
-    <label class="chk"><input type="checkbox" id="ap" ${a.pedidos ? "checked" : ""}> Avisarme de pedidos</label>
-    <label class="chk"><input type="checkbox" id="ar" ${a.reservas ? "checked" : ""}> Avisarme de reservas</label>
-    <label class="chk"><input type="checkbox" id="aa" ${a.activo ? "checked" : ""}> Avisos encendidos</label>
-    <div class="row"><button type="button" class="btn o grow" id="aprueba">Enviar prueba</button><button class="btn y grow">Guardar</button></div></form>`);
-  const leer = () => ({ telefono: "+" + waNum(w.querySelector("#at").value), apikey: w.querySelector("#ak").value.trim(), pedidos: w.querySelector("#ap").checked, reservas: w.querySelector("#ar").checked, activo: w.querySelector("#aa").checked });
-  const guardar = async () => { const d = leer(); if (d.telefono.length < 10 || !d.apikey) { msg("Pon tu número y la clave de CallMeBot.", true); return false; } await DB.guardarAvisos(d); return true; };
-  w.querySelector("form").addEventListener("submit", async ev => { ev.preventDefault(); try { if (await guardar()) { cerrar(); msg("Avisos guardados."); } } catch (x) { falla(x); } });
+    <p class="muted" style="margin:4px 0 10px">Te llega un WhatsApp cada vez que entra un pedido de la web, la app o el menú QR, o una reserva. Cada celular activa CallMeBot por su cuenta y aquí pones su número y su clave.</p>
+    <div id="dests"></div>
+    <button type="button" class="btn o s" id="masD" style="margin:4px 0 10px">+ Agregar otro celular</button>
+    <label class="chk"><input type="checkbox" id="ap" ${a.pedidos !== false ? "checked" : ""}> Avisar de pedidos</label>
+    <label class="chk"><input type="checkbox" id="ar" ${a.reservas !== false ? "checked" : ""}> Avisar de reservas</label>
+    <label class="chk"><input type="checkbox" id="aa" ${a.activo !== false ? "checked" : ""}> Avisos encendidos</label>
+    <div class="row"><button type="button" class="btn o grow" id="aprueba">Enviar prueba a todos</button><button class="btn y grow">Guardar</button></div></form>`);
+  const leerLista = () => lista = [...w.querySelectorAll("[data-d]")].map(r => ({ nombre: r.querySelector(".dn").value.trim(), telefono: r.querySelector(".dt").value.trim(), apikey: r.querySelector(".dk").value.trim() }));
+  const pintar = () => {
+    w.querySelector("#dests").innerHTML = lista.map((d, i) => `<div class="card" data-d="${i}" style="margin-bottom:8px;padding:10px">
+      <div class="row"><label class="grow">Quién <small>(opcional)</small><input class="dn" maxlength="30" value="${esc(d.nombre)}" placeholder="ej. Emilio, Cocina"></label>
+        <button type="button" class="btn o s" data-quitar="${i}" title="Quitar" style="align-self:flex-end">Quitar</button></div>
+      <div class="row"><label class="grow">WhatsApp <small>(con +593)</small><input class="dt" type="tel" maxlength="20" value="${esc(d.telefono)}" placeholder="+593987866094"></label>
+        <label class="grow">Clave de CallMeBot<input class="dk" maxlength="40" value="${esc(d.apikey)}" placeholder="123456" autocomplete="off"></label></div></div>`).join("");
+    w.querySelectorAll("[data-quitar]").forEach(b => b.addEventListener("click", () => { leerLista(); lista.splice(+b.dataset.quitar, 1); pintar(); }));
+  };
+  pintar();
+  w.querySelector("#masD").addEventListener("click", () => { leerLista(); lista.push({ nombre: "", telefono: "", apikey: "" }); pintar(); });
+  const guardar = async () => {
+    leerLista();
+    const llenos = lista.filter(d => d.telefono || d.apikey);
+    if (llenos.some(d => waNum(d.telefono).length < 10 || !d.apikey)) { msg("Cada celular necesita su número con +593 y su clave.", true); return false; }
+    const destinos = llenos.map(d => ({ nombre: d.nombre.slice(0, 30), telefono: "+" + waNum(d.telefono), apikey: d.apikey.slice(0, 40) }));
+    await DB.guardarAvisos({ destinos, pedidos: w.querySelector("#ap").checked, reservas: w.querySelector("#ar").checked, activo: w.querySelector("#aa").checked });
+    return destinos.length;
+  };
+  w.querySelector("form").addEventListener("submit", async ev => { ev.preventDefault(); try { if (await guardar() !== false) { cerrar(); msg("Avisos guardados."); } } catch (x) { falla(x); } });
   w.querySelector("#aprueba").addEventListener("click", async () => {
-    try { if (!(await guardar())) return; const ok = await DB.probarAviso(); msg(ok ? "Prueba enviada: revisa tu WhatsApp en un minuto." : "No se envió: revisa que los avisos estén encendidos.", !ok); } catch (x) { falla(x); }
+    try { const n = await guardar(); if (n === false) return; if (!n) return msg("Agrega al menos un celular.", true);
+      const ok = await DB.probarAviso(); msg(ok ? `Prueba enviada a ${n} ${n === 1 ? "celular" : "celulares"}: revisa WhatsApp en un minuto.` : "No se envió: revisa que los avisos estén encendidos.", !ok); } catch (x) { falla(x); }
   });
 }
 
