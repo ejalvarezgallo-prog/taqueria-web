@@ -64,4 +64,39 @@ drop function if exists public.probar_aviso();
 drop function if exists public.avisar_whatsapp(text, text);
 drop table if exists public.avisos;
 
+-- ---------- 3. Cada reserva ocupa la mesa 2 horas ----------
+-- Si la mesa ya tiene una reserva (por confirmar, confirmada o ya llegaron) que empieza
+-- a menos de 2 horas de la nueva, no se puede reservar. "Mesa que esté libre" no bloquea.
+create or replace function public.reserva_choca() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_hora time; otra text;
+begin
+  if new.estado not in ('pendiente','confirmada','llego') or new.mesa in ('', 'Mesa que esté libre') then return new; end if;
+  begin v_hora := new.hora::time; exception when others then raise exception 'hora_invalida'; end;
+  perform pg_advisory_xact_lock(hashtext('reserva|' || new.mesa));
+  select r.hora into otra from public.reservas r
+   where r.fecha between new.fecha - 1 and new.fecha + 1 and r.mesa = new.mesa and r.id <> new.id
+     and r.estado in ('pendiente','confirmada','llego')
+     and abs(extract(epoch from ((r.fecha + r.hora::time) - (new.fecha + v_hora)))) < 7200
+   limit 1;
+  if otra is not null then
+    raise exception 'mesa_ocupada: % ya está reservada a las % (cada reserva dura 2 horas)', new.mesa, otra;
+  end if;
+  return new;
+end $$;
+drop trigger if exists reserva_choca on public.reservas;
+create trigger reserva_choca before insert or update of fecha, hora, mesa, estado on public.reservas
+  for each row execute function public.reserva_choca();
+
+-- Para la página: a qué horas ya está reservada cada mesa ese día (sin datos de los clientes).
+create or replace function public.horas_ocupadas(p_fecha date)
+returns table (mesa text, hora text)
+language sql stable security definer set search_path = public as $$
+  select r.mesa, r.hora from public.reservas r
+   where r.fecha = p_fecha and r.estado in ('pendiente','confirmada','llego')
+     and r.mesa not in ('', 'Mesa que esté libre')
+   order by r.mesa, r.hora;
+$$;
+grant execute on function public.horas_ocupadas(date) to anon, authenticated;
+
 -- Listo. Abre el sistema > Reservas.

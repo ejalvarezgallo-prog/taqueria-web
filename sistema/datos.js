@@ -290,6 +290,11 @@ function Demo() {
     },
     async reservas(desde, hasta) { return cp(s.reservas.filter(r => r.fecha >= desde && (!hasta || r.fecha < hasta))).sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)); },
     async guardarReserva(r) {
+      const mi = (f, h) => { const m = /^(\d{1,2}):(\d{2})/.exec(h || ""); return new Date(f + "T00:00").getTime() / 60000 + (m ? +m[1] * 60 + +m[2] : 0); };
+      if (r.mesa && r.mesa !== "Mesa que esté libre") {
+        const o = s.reservas.find(x => x.id !== r.id && x.mesa === r.mesa && ["pendiente", "confirmada", "llego"].includes(x.estado) && Math.abs(mi(x.fecha, x.hora) - mi(r.fecha, r.hora)) < 120);
+        if (o) throw new Error(`mesa_ocupada: ${r.mesa} ya está reservada a las ${o.hora} (cada reserva dura 2 horas)`);
+      }
       if (r.id) Object.assign(s.reservas.find(x => x.id === r.id), r);
       else s.reservas.push({ ...r, id: "r" + id(), creado: now(), estado: "pendiente", origen: "local", usuario: "prueba@pico" });
       save();
