@@ -23,7 +23,7 @@ create table if not exists public.personal (
 do $$
 declare
   -- Correo del dueño (inventado; créalo en Authentication > Users con tu clave). Puedes cambiarlo.
-  dueno text := lower(trim('dueno@picodegallo.com'));
+  dueno text := lower(trim('dueno@tutaqueria.com'));
 begin
   if dueno like 'correo-del-dueno%' or position('@' in dueno) = 0 then
     raise exception 'Falta el correo del dueño en la parte 1.';
