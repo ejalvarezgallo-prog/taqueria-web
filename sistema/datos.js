@@ -59,8 +59,8 @@ function Supa(sb) {
     async borrarInsumo(id) { ok(await sb.from("insumos").delete().eq("id", id)); },
     async recetas() { return ok(await sb.from("recetas").select("*")); },
     async guardarReceta(productoId, filas) {
-      ok(await sb.from("recetas").delete().eq("producto_id", productoId));
-      if (filas.length) ok(await sb.from("recetas").insert(filas.map(f => ({ producto_id: productoId, opcion: f.opcion || "", insumo_id: f.insumo_id, cantidad: f.cantidad }))));
+      // todo en una sola operación: si falla, la receta anterior se queda
+      ok(await sb.rpc("guardar_receta", { p_producto: productoId, p_filas: filas.map(f => ({ opcion: f.opcion || "", insumo_id: f.insumo_id, cantidad: f.cantidad })) }));
     },
     async movimiento(m) {
       ok(await sb.from("movimientos").insert({ insumo_id: m.insumo_id, tipo: m.tipo, cantidad: m.cantidad, costo_unit: m.costo_unit || 0, nota: m.nota || "", usuario: email }));

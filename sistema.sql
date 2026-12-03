@@ -326,6 +326,19 @@ begin
     with check (public.es_personal() and exists (select 1 from public.cajas c where c.id = caja_id and c.cerrada is null));
 end $$;
 
+-- Guardar la receta de un plato de una sola vez (si algo falla, queda la anterior).
+create or replace function public.guardar_receta(p_producto bigint, p_filas jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.es_admin() then raise exception 'sin permiso'; end if;
+  delete from public.recetas where producto_id = p_producto;
+  insert into public.recetas (producto_id, opcion, insumo_id, cantidad)
+  select p_producto, coalesce(f ->> 'opcion', ''), (f ->> 'insumo_id')::bigint, (f ->> 'cantidad')::numeric
+    from jsonb_array_elements(coalesce(p_filas, '[]')) f;
+end $$;
+revoke all on function public.guardar_receta(bigint, jsonb) from public, anon;
+grant execute on function public.guardar_receta(bigint, jsonb) to authenticated;
+
 -- Abrir caja (y pasarle los pagos en línea de hoy que llegaron sin caja).
 create or replace function public.abrir_caja(p_fondo numeric) returns public.cajas
 language plpgsql security definer set search_path = public as $$
