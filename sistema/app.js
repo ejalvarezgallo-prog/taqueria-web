@@ -25,6 +25,7 @@ function falla(e) {
   const t = String(e && (e.message || e.details) || e);
   if (/sin_caja/.test(t)) { CAJA = null; pintarCaja(); return pedirCaja(); }
   if (/ya_cobrada/.test(t)) return msg("Esa comanda ya estaba cobrada.", true);
+  if (/mesa_ocupada/.test(t)) return msg(t.replace(/^.*mesa_ocupada:\s*/, "") + ". Elige otra hora u otra mesa.", true);
   if (/duplicate|ya existe/i.test(t)) return msg("Ya existe uno con ese nombre.", true);
   if (/Failed to fetch|NetworkError/i.test(t)) return msg("Sin conexión. Revisa el internet e intenta otra vez.", true);
   msg("No se pudo guardar: " + t.slice(0, 120), true);
@@ -956,6 +957,7 @@ const EST_R = { pendiente: "Por confirmar", confirmada: "Confirmada", llego: "Ll
 const OCAS = ["Comida", "Cumpleaños", "Partido", "Cita", "Trabajo"];
 let resVer = "proximas", resVistas = null;
 const waNum = t => { let d = String(t || "").replace(/\D/g, ""); if (d.startsWith("0")) d = "593" + d.slice(1); else if (d.length === 9 && d.startsWith("9")) d = "593" + d; return d; };
+const hasta2h = h => { const m = /^(\d{1,2}):(\d{2})/.exec(h || ""); if (!m) return ""; const x = (+m[1] * 60 + +m[2] + 120) % 1440; return String(Math.floor(x / 60)).padStart(2, "0") + ":" + String(x % 60).padStart(2, "0"); };
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const fechaLarga = f => { try { return new Date(f + "T12:00").toLocaleDateString("es-EC", { weekday: "long", day: "numeric", month: "long" }); } catch (e) { return f; } };
 async function contarReservas() {
@@ -963,7 +965,7 @@ async function contarReservas() {
   const pend = rs.filter(r => r.estado === "pendiente");
   $("#nRes").hidden = !pend.length; $("#nRes").textContent = pend.length;
   const ids = new Set(pend.map(r => r.id));
-  if (resVistas && pend.some(r => !resVistas.has(r.id))) { beep(); msg("📅 Reserva nueva de la página web"); }
+  if (resVistas && pend.some(r => !resVistas.has(r.id) && r.origen === "web")) { beep(); msg("📅 Reserva nueva de la página web"); }
   resVistas = ids;
 }
 async function vReservas() {
@@ -987,7 +989,7 @@ async function vReservas() {
       <div class="kpi"><small>Hoy</small><b>${hoyR.length}</b><div class="muted" style="font-size:12px">${hoyR.reduce((x, r) => x + (+r.personas || 0), 0)} personas</div></div></div>` : ""}
     ${Object.keys(dias).map(f => `<div class="card" style="margin-bottom:12px"><h3>${f === hoy ? "Hoy · " : ""}${esc(cap(fechaLarga(f)))}</h3>
       <table><tr><th>Hora</th><th>Cliente</th><th>Mesa</th><th>Estado</th><th></th></tr>
-      ${dias[f].map(r => `<tr${r.estado === "cancelada" ? ' style="opacity:.5"' : ""}><td><b>${esc(r.hora)}</b></td>
+      ${dias[f].map(r => `<tr${r.estado === "cancelada" ? ' style="opacity:.5"' : ""}><td><b>${esc(r.hora)}</b><div class="muted" style="font-size:12px">hasta ${hasta2h(r.hora)}</div></td>
         <td><b>${esc(r.nombre)}</b> · ${+r.personas} ${+r.personas === 1 ? "persona" : "personas"}<div class="muted" style="font-size:13px"><a href="tel:${esc(r.telefono)}">${esc(r.telefono)}</a>${r.ocasion && r.ocasion !== "Comida" ? " · 🎉 " + esc(r.ocasion) : ""}${r.origen === "web" ? " · desde la web" : ""}</div>${r.nota ? `<div style="font-size:13px">📝 ${esc(r.nota)}</div>` : ""}</td>
         <td>${esc(r.mesa || "—")}</td><td><span class="pill ${r.estado === "confirmada" || r.estado === "llego" ? "listo" : r.estado === "cancelada" ? "cancelado" : "nuevo"}">${EST_R[r.estado] || r.estado}</span></td>
         <td><div class="row" style="justify-content:flex-end">

@@ -745,6 +745,7 @@ if(document.body)start();else document.addEventListener("DOMContentLoaded",start
               <label>Hora<input id="reqTime" type="time" value="19:30" required></label>
               <label>Ocasión<select id="reqOcc"><option>Comida</option><option>Cumpleaños</option><option>Partido</option><option>Cita</option><option>Trabajo</option></select></label>
             </div>
+            <div class="note" id="reqBusy" hidden></div>
             <label>Nota (opcional)<input id="reqNote" maxlength="120" placeholder="Silla para bebé, sin picante…"></label>
             <button class="submit" id="reqSend" type="submit">Reservar esta mesa</button>
             <div class="note">Se guarda tu reserva y se abre WhatsApp con el mensaje listo para el local. Te confirmamos por ahí.</div>
@@ -1182,7 +1183,21 @@ $("#revForm").addEventListener("submit",async function(e){
   }else{localRevs[current.id]=rec;lsSet("lt_reviews",localRevs);reviews[current.id]=[Object.assign({mine:true},rec)];refreshAll();toast("Reseña guardada en este navegador")}
   btn.disabled=false;
 });
-function updateReqWa(){var x=$("#reqStatus");if(x)x.hidden=true;var y=$("#reqWa");if(y)y.hidden=true}
+function updateReqWa(){var x=$("#reqStatus");if(x)x.hidden=true;var y=$("#reqWa");if(y)y.hidden=true;pintarOcupadas()}
+/* Cada reserva ocupa la mesa 2 horas: horas ya tomadas de la mesa elegida ese día */
+var OCUP={},ocupPend={};
+function minDe(h){var m=/^(\d{1,2}):(\d{2})/.exec(h||"");return m?(+m[1])*60+(+m[2]):null}
+function hhmm(m){m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")}
+function cargarOcupadas(f){if(!SB||!f||OCUP[f]||ocupPend[f])return;ocupPend[f]=1;
+  SB.rpc("horas_ocupadas",{p_fecha:f}).then(function(r){ocupPend[f]=0;if(r.error)return;OCUP[f]=r.data||[];pintarOcupadas()},function(){ocupPend[f]=0})}
+function choque(){if(!current||current.any)return null;var f=$("#reqDate").value,m=minDe($("#reqTime").value),l=OCUP[f]||[];if(m==null)return null;
+  var x=l.find(function(o){var h=minDe(o.hora);return o.mesa===tName(current)&&h!=null&&Math.abs(h-m)<120});return x?x.hora:null}
+function pintarOcupadas(){var box=$("#reqBusy");if(!box||!current)return;var f=$("#reqDate").value;
+  if(current.any){box.hidden=true;return}cargarOcupadas(f);
+  var l=(OCUP[f]||[]).filter(function(o){return o.mesa===tName(current)});
+  if(!l.length){box.hidden=true;return}
+  box.hidden=false;box.textContent="Esta mesa ya está reservada ese día de "+l.map(function(o){var h=minDe(o.hora);return hhmm(h)+" a "+hhmm(h+120)}).join(", de ")+". Cada reserva dura 2 horas."+(choque()?" Elige otra hora u otra mesa.":"");
+  box.style.color=choque()?"var(--magenta)":""}
 /* Abre el WhatsApp del cliente con el mensaje listo para el local; si el navegador lo bloquea, queda el botón */
 function avisarLocal(btnSel,txt){var a=$(btnSel);a.href=wa(txt);a.hidden=false;try{window.open(a.href,"_blank","noopener")}catch(e){}}
 /* ---------- RESERVAS → SISTEMA ---------- */
@@ -1204,6 +1219,7 @@ $("#reqForm").addEventListener("submit",async function(e){
   if(!telOk(tel)){bad("#reqTel","Pon un teléfono para confirmarte la reserva");return}
   if(!date||date<ymd(new Date())){bad("#reqDate","Elige una fecha de hoy en adelante");return}
   if(!time){bad("#reqTime","Elige la hora");return}
+  var ch=choque();if(ch){bad("#reqTime","Esa mesa ya está reservada a las "+ch+". Elige otra hora u otra mesa.");return}
   ME.nombre=name;ME.tel=tel;saveMe();
   var row={nombre:name.slice(0,60),telefono:tel,personas:+ppl.value||2,fecha:date,hora:time.slice(0,5),mesa:tName(current).slice(0,30),ocasion:$("#reqOcc").value.slice(0,30),nota:$("#reqNote").value.trim().slice(0,200)};
   var btn=$("#reqSend"),st=$("#reqStatus");btn.disabled=true;btn.textContent="Enviando…";
@@ -1214,8 +1230,11 @@ $("#reqForm").addEventListener("submit",async function(e){
     st.hidden=false;st.classList.add("live");
     st.textContent=(SB?"¡Listo, "+name+"! Recibimos tu reserva"+(current.any?"":" de la "+tName(current))+" para el "+fd+" a las "+row.hora+". Toca el botón verde para avisarnos por WhatsApp.":"Modo prueba: la reserva no se guardó de verdad.");
     avisarLocal("#reqWa","¡Hola La Taquería! Hice una reserva en la página:\nNombre: "+name+"\nTeléfono: "+tel+"\nMesa: "+tName(current)+"\nPersonas: "+row.personas+"\nFecha: "+fd+"\nHora: "+row.hora+"\nOcasión: "+row.ocasion+(row.nota?"\nNota: "+row.nota:""));
+    delete OCUP[date];pintarOcupadas();
     $("#reqNote").value="";toast(SB?"Reserva enviada":"Modo prueba");
-  }catch(err){st.hidden=false;st.classList.remove("live");st.textContent="No se pudo enviar la reserva. Revisa tu internet e intenta otra vez, o llámanos al 098 786 6094."}
+  }catch(err){st.hidden=false;st.classList.remove("live");
+    if(/mesa_ocupada/.test(String(err&&err.message||""))){delete OCUP[date];pintarOcupadas();st.textContent="Esa mesa ya está reservada cerca de esa hora (cada reserva dura 2 horas). Elige otra hora u otra mesa.";btn.disabled=false;btn.textContent="Reservar esta mesa";return}
+    st.textContent="No se pudo enviar la reserva. Revisa tu internet e intenta otra vez, o llámanos al 098 786 6094."}
   btn.disabled=false;btn.textContent="Reservar esta mesa";
 });
 $("#visitRes").addEventListener("click",function(e){e.preventDefault();$("#local").scrollIntoView({behavior:"smooth"});openPanel("any");$("#tabReq").click();toast("O toca en el local 3D la mesa que prefieras")});
