@@ -124,10 +124,24 @@ function Supa(sb) {
                   : ok(await sb.from("empleados").insert(f).select().single());
     },
 
+    // ---- reservas ----
+    async reservas(desde, hasta) {
+      let q = sb.from("reservas").select("*").gte("fecha", desde).order("fecha").order("hora").limit(500);
+      if (hasta) q = q.lt("fecha", hasta);
+      return ok(await q);
+    },
+    async guardarReserva(r) {
+      const f = { nombre: r.nombre, telefono: r.telefono, personas: r.personas, fecha: r.fecha, hora: r.hora, mesa: r.mesa || "", ocasion: r.ocasion || "", nota: r.nota || "" };
+      return r.id ? ok(await sb.from("reservas").update(f).eq("id", r.id).select().single())
+                  : ok(await sb.from("reservas").insert({ ...f, origen: "local", usuario: email }).select().single());
+    },
+    async estadoReserva(id, estado) { ok(await sb.from("reservas").update({ estado, usuario: email }).eq("id", id)); },
+
     // ---- en vivo ----
     alCambiar(cb) {
       let t; const go = () => { clearTimeout(t); t = setTimeout(cb, 250); };
       sb.channel("sistema")
+        .on("postgres_changes", { event: "*", schema: "public", table: "reservas" }, go)
         .on("postgres_changes", { event: "*", schema: "public", table: "pedidos" }, go)
         .on("postgres_changes", { event: "*", schema: "public", table: "ventas" }, go)
         .subscribe();
@@ -212,6 +226,7 @@ function Demo() {
   try { s = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
   if (s && s.productos && !s.gastos) { s.empleados = []; s.gastos = []; }
   if (!s || !s.productos) { s = semilla(); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
+  if (!s.reservas) s.reservas = [];
   const subs = [];
   let ult = "";
   const save = () => { try { ult = JSON.stringify(s); localStorage.setItem(KEY, ult); } catch (e) {} subs.forEach(f => setTimeout(f, 50)); };
@@ -264,7 +279,22 @@ function Demo() {
     async sesion() { return { user: { email: "prueba@pico" } }; },
     async entrar() {}, async salir() {},
     async yo() { return { email: "prueba@pico", nombre: "Modo prueba", rol: "admin" }; },
-    reiniciar() { s = semilla(); save(); },
+    reiniciar() { s = semilla(); s.reservas = []; save(); },
+    simularReserva() {
+      const pick = a => a[Math.floor(Math.random() * a.length)];
+      const d = new Date(); d.setDate(d.getDate() + Math.floor(Math.random() * 4));
+      s.reservas.push({ id: "r" + id(), creado: now(), nombre: pick(["Andrea", "Luis", "Majo", "Carlos", "Dani"]), telefono: "09" + String(10000000 + Math.floor(Math.random() * 89999999)),
+        personas: 2 + Math.floor(Math.random() * 6), fecha: dia(d), hora: pick(["13:00", "14:30", "19:00", "19:30", "20:00"]), mesa: pick(["Mesa 7", "Mesa que esté libre", "La Barra (bancos)"]),
+        ocasion: pick(["Comida", "Cumpleaños", "Partido"]), nota: pick(["", "", "silla para bebé"]), estado: "pendiente", origen: "web", usuario: "" });
+      save();
+    },
+    async reservas(desde, hasta) { return cp(s.reservas.filter(r => r.fecha >= desde && (!hasta || r.fecha < hasta))).sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)); },
+    async guardarReserva(r) {
+      if (r.id) Object.assign(s.reservas.find(x => x.id === r.id), r);
+      else s.reservas.push({ ...r, id: "r" + id(), creado: now(), estado: "pendiente", origen: "local", usuario: "prueba@pico" });
+      save();
+    },
+    async estadoReserva(rid, estado) { const r = s.reservas.find(x => x.id === rid); if (r) r.estado = estado; save(); },
     simularWeb() {
       const pick = a => a[Math.floor(Math.random() * a.length)];
       const items = [];
