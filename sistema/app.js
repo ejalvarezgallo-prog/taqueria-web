@@ -1,6 +1,6 @@
 (function () {
 "use strict";
-const { Supa, Demo, totalItems, r2, hoy0 } = window.PicoDatos;
+const { Supa, Demo, totalItems, r2, hoy0, dia } = window.PicoDatos;
 
 // ---------- utilidades ----------
 const $ = s => document.querySelector(s);
@@ -41,7 +41,10 @@ function beep() {
 }
 
 // ---------- estado ----------
-let DB, YO, PRODS = [], INS = [], RECS = [], CAJA = null, POR = [], HOY = [], tab = "comandas";
+let DB, YO, PRODS = [], INS = [], RECS = [], CAJA = null, POR = [], HOY = [], EMPS = [], tab = "comandas";
+const CATS_G = ["Compras de insumos", "Sueldos y personal", "IESS", "Arriendo", "Luz, agua e internet", "Gas", "Mantenimiento", "Publicidad", "Delivery y comisiones", "Impuestos (SRI)", "Otros"];
+const MET_G = { efectivo: "Efectivo", transferencia: "Transferencia", tarjeta: "Tarjeta", otro: "Otro" };
+const FREC = { mensual: "Mensual", quincenal: "Quincenal", semanal: "Semanal", diario: "Por día" };
 const visto = new Set(); let primera = true;
 const esAdmin = () => YO && YO.rol === "admin";
 
@@ -118,6 +121,8 @@ async function irA(t) {
     if (t === "inventario") { INS = await DB.insumos(); vInventario(); }
     if (t === "menu") { [PRODS, INS, RECS] = await Promise.all([DB.productos(), DB.insumos(), DB.recetas()]); vMenu(); }
     if (t === "reportes") { [PRODS, INS, RECS] = await Promise.all([DB.productos(), DB.insumos(), DB.recetas()]); vReportes(); }
+    if (t === "gastos") { EMPS = await DB.empleados(); await vGastos(); }
+    if (t === "personal") { EMPS = await DB.empleados(); await vPersonal(); }
     if (t === "comandas") { PRODS = await DB.productos(); pintarCats(); }
   } catch (e) { falla(e); }
 }
@@ -185,16 +190,26 @@ $("#tipo").addEventListener("click", e => {
   const b = e.target.closest("[data-t]"); if (!b) return; tipo = b.dataset.t;
   document.querySelectorAll("#tipo button").forEach(x => x.setAttribute("aria-pressed", x === b));
   $("#mesaL").hidden = tipo !== "mesa";
+  $("#telL").hidden = tipo === "mesa";
+  $("#dirR").hidden = tipo !== "domicilio";
+  $("#nomOpc").hidden = tipo !== "mesa";
 });
-$("#limpiar").addEventListener("click", () => { cart = []; $("#nombre").value = ""; $("#mesa").value = ""; pintarCart(); });
+function limpiarDatos() { ["nombre", "mesa", "tel", "dir", "hor"].forEach(k => $("#" + k).value = ""); }
+$("#limpiar").addEventListener("click", () => { cart = []; limpiarDatos(); pintarCart(); });
 async function enviar(yCobrar) {
   if (!cart.length) return msg("Agrega al menos un plato.", true);
   const mesa = $("#mesa").value.trim();
   if (tipo === "mesa" && !/^\d{1,3}$/.test(mesa)) { $("#mesa").focus(); return msg("Escribe el número de mesa.", true); }
+  const extra = { telefono: $("#tel").value.trim(), direccion: $("#dir").value.trim(), hora: $("#hor").value.trim() };
+  if (tipo !== "mesa" && !$("#nombre").value.trim()) { $("#nombre").focus(); return msg("Escribe el nombre del cliente.", true); }
+  if (tipo === "domicilio" && !extra.direccion) { $("#dir").focus(); return msg("Escribe la dirección de entrega.", true); }
+  if (tipo === "domicilio" && !extra.telefono) { $("#tel").focus(); return msg("Escribe el teléfono del cliente.", true); }
+  if (tipo === "mesa") { extra.telefono = ""; extra.direccion = ""; extra.hora = ""; }
+  if (tipo === "llevar") extra.direccion = "";
   const bs = [$("#enviar"), $("#enviarCobrar")]; bs.forEach(b => b.disabled = true);
   try {
-    const id = await DB.crearPedido(tipo, mesa, $("#nombre").value.trim(), cart.map(c => ({ n: c.n, o: c.o, nt: c.nt, q: c.q, p: c.p })));
-    cart = []; $("#nombre").value = ""; $("#mesa").value = ""; pintarCart();
+    const id = await DB.crearPedido(tipo, mesa, $("#nombre").value.trim(), cart.map(c => ({ n: c.n, o: c.o, nt: c.nt, q: c.q, p: c.p })), extra);
+    cart = []; limpiarDatos(); pintarCart();
     visto.add(id);
     await cargarCola();
     msg(DB.demo ? "Enviado. Míralo en la cocina de prueba y en \"Por cobrar\"." : "Enviado a la cocina. Está en \"Por cobrar\".");
@@ -505,7 +520,10 @@ $("#v-inventario").addEventListener("click", async e => {
   const w = ventana(`<form><h2>${T} · ${esc(i.nombre)}</h2><p class="muted" style="margin:0">Stock actual: <b>${cant(i.stock)} ${esc(i.unidad)}</b></p>
     ${a === "contar" ? `<label>¿Cuánto hay realmente? (${esc(i.unidad)})<input id="c" inputmode="decimal" required></label>`
       : `<label>Cantidad (${esc(i.unidad)})<input id="c" inputmode="decimal" required></label>`}
-    ${a === "compra" ? `<div class="row"><label class="grow">Costo por ${esc(i.unidad)}<input id="cu" inputmode="decimal" placeholder="${esc((+i.costo).toFixed(2))}"></label><label class="grow">o costo total<input id="ct" inputmode="decimal"></label></div>` : ""}
+    ${a === "compra" ? `<div class="row"><label class="grow">Costo por ${esc(i.unidad)}<input id="cu" inputmode="decimal" placeholder="${esc((+i.costo).toFixed(2))}"></label><label class="grow">o costo total<input id="ct" inputmode="decimal"></label></div>
+      ${esAdmin() ? `<label class="chk"><input type="checkbox" id="eg" checked> Anotarlo también en Gastos</label>
+      <div class="row" id="egR"><label class="grow">Pagado con<select id="egM">${Object.entries(MET_G).map(([k, t]) => `<option value="${k}">${t}</option>`).join("")}</select></label>
+        ${CAJA ? '<label class="chk grow" style="align-self:flex-end;padding-bottom:10px"><input type="checkbox" id="egC"> Salió del efectivo de la caja</label>' : ""}</div>` : ""}` : ""}
     <label>${a === "merma" ? "Motivo" : "Nota"} <small>(opcional)</small><input id="nt" maxlength="80" placeholder="${a === "compra" ? "proveedor, factura…" : a === "merma" ? "se dañó, se quemó…" : ""}"></label>
     <button class="btn ${a === "merma" ? "r" : "g"}">Guardar</button></form>`);
   w.querySelector("#c").focus();
@@ -518,9 +536,17 @@ $("#v-inventario").addEventListener("click", async e => {
       let cu = num(w.querySelector("#cu").value); const ct = num(w.querySelector("#ct").value);
       if (isNaN(cu) && !isNaN(ct)) cu = ct / c;
       m = { insumo_id: i.id, tipo: "compra", cantidad: c, costo_unit: isNaN(cu) ? 0 : Math.round(cu * 10000) / 10000, nota };
+      const eg = w.querySelector("#eg");
+      if (eg && eg.checked) {
+        const tot = r2(isNaN(ct) ? m.costo_unit * c : ct);
+        if (!(tot > 0)) return msg("Para anotarlo en Gastos escribe el costo.", true);
+        const egC = w.querySelector("#egC");
+        m.gasto = { fecha: dia(new Date()), categoria: "Compras de insumos", concepto: `${i.nombre} · ${cant(c)} ${i.unidad}${nota ? " · " + nota : ""}`.slice(0, 120), monto: tot, metodo: w.querySelector("#egM").value, proveedor: i.proveedor || "", caja_id: egC && egC.checked && CAJA ? CAJA.id : null };
+      }
     } else if (a === "merma") m = { insumo_id: i.id, tipo: "merma", cantidad: -c, nota };
     else { const df = Math.round((c - i.stock) * 1000) / 1000; if (!df) { cerrar(); return msg("Coincide, no hay nada que ajustar."); } m = { insumo_id: i.id, tipo: "ajuste", cantidad: df, nota: nota || "Conteo físico" }; }
-    try { await DB.movimiento(m); cerrar(); INS = await DB.insumos(); vInventario(); msg("Guardado."); } catch (x) { falla(x); }
+    const gasto = m.gasto; delete m.gasto;
+    try { await DB.movimiento(m); if (gasto) await DB.guardarGasto(gasto); cerrar(); INS = await DB.insumos(); vInventario(); msg(gasto ? "Guardado en inventario y en gastos." : "Guardado."); } catch (x) { falla(x); }
   });
 });
 function editarInsumo(i) {
@@ -666,8 +692,12 @@ async function vReportes() {
     <p class="muted">Cargando…</p>`;
   $("#rg").addEventListener("change", e => { rango = e.target.value; vReportes(); });
   ["d1", "d2"].forEach(k => $("#" + k).addEventListener("change", e => { if (k === "d1") desdeC = e.target.value; else hastaC = e.target.value; vReportes(); }));
-  let vs;
-  try { vs = await DB.ventasRango(a, b); } catch (e) { return falla(e); }
+  let vs, gs = [], cm = [];
+  try { [vs, gs, cm] = await Promise.all([DB.ventasRango(a, b), esAdmin() ? DB.gastosRango(a, b) : [], esAdmin() ? DB.cajaMovsRango(a, b) : []]); } catch (e) { return falla(e); }
+  const gasCat = {};
+  gs.forEach(g => gasCat[g.categoria] = (gasCat[g.categoria] || 0) + +g.monto);
+  cm.filter(m => m.tipo === "gasto").forEach(m => gasCat["Gastos de caja"] = (gasCat["Gastos de caja"] || 0) + +m.monto);
+  const gasT = r2(Object.values(gasCat).reduce((x, y) => x + y, 0));
   window.__ventas = vs;
   const ok = vs.filter(v => v.pagado && !v.anulada), anu = vs.filter(v => v.anulada), pend = vs.filter(v => !v.pagado && !v.anulada);
   const total = ok.reduce((s, v) => s + +v.total, 0), base = sinIva(total), iva = r2(total - base);
@@ -701,9 +731,12 @@ async function vReportes() {
       <div class="kpi"><small>Costo de insumos</small><b>${$$(costoT)}</b>${sinRec ? `<div class="muted" style="font-size:12px">${$$(sinRec)} en platos sin receta</div>` : ""}</div>
       <div class="kpi"><small>Ganancia bruta</small><b>${$$(base - costoT - sinIva(sinRec))}</b><div class="muted" style="font-size:12px">sin IVA, sin contar platos sin receta</div></div>
       <div class="kpi"><small>Anuladas</small><b>${anu.length}</b><div class="muted" style="font-size:12px">${$$(anu.reduce((s, v) => s + +v.total, 0))}</div></div>
+      ${esAdmin() ? `<div class="kpi"><small>Gastos del negocio</small><b>${$$(gasT)}</b><div class="muted" style="font-size:12px">sueldos, arriendo, compras…</div></div>
+      <div class="kpi hl ${base - gasT >= 0 ? "up" : "down"}"><small>Te queda (ventas sin IVA − gastos)</small><b>${$$(base - gasT)}</b></div>` : ""}
       ${pend.length ? `<div class="kpi" style="background:#ffe1e1"><small>Sin cobrar</small><b>${pend.length}</b><div class="muted" style="font-size:12px">${$$(pend.reduce((s, v) => s + +v.total, 0))}</div></div>` : ""}
     </div>
     <div class="two">
+      ${esAdmin() ? `<div class="card"><h3>Gastos por categoría</h3>${barras(gasCat, $$)}</div>` : ""}
       <div class="card"><h3>Por forma de pago</h3>${barras(met, $$)}</div>
       <div class="card"><h3>De dónde vienen</h3>${barras(ori, $$)}</div>
       <div class="card"><h3>Por hora</h3>${Object.entries(horas).map(([k, v]) => { const mx = Math.max(...Object.values(horas)); return `<div class="bar"><span>${k}</span><i style="width:${v / mx * 60}%"></i><em>${$$(v)}</em></div>`; }).join("") || '<p class="muted">Sin datos.</p>'}</div>
@@ -725,6 +758,191 @@ async function vReportes() {
   $("#csvV").addEventListener("click", () => bajar(`comandas-${sufijo}.csv`, [["Fecha", "Hora", "Origen", "Tipo", "Mesa", "Nombre", "Platos", "Total", "Sin IVA", "IVA", "Forma de pago", "Estado", "Cédula/RUC", "Cliente", "Correo", "Motivo anulación"],
     ...vs.map(v => [new Date(v.creado).toLocaleDateString("es-EC"), hora(v.creado), ORIGEN[v.origen] || v.origen, v.tipo, v.mesa, v.nombre, (v.items || []).map(it => `${it.q}x ${it.n}${it.o ? " (" + it.o + ")" : ""}`).join(", "),
       csvN(v.total), csvN(sinIva(v.total)), csvN(v.total - sinIva(v.total)), METODO[v.metodo] || v.metodo, v.anulada ? "Anulada" : v.pagado ? "Cobrada" : "Sin cobrar", (v.cliente || {}).id || "", (v.cliente || {}).nombre || "", (v.cliente || {}).correo || "", v.motivo])]));
+}
+
+// ============================================================
+//  GASTOS (solo dueño)
+// ============================================================
+let gRango = "mes", gDesde = "", gHasta = "", gCat = "";
+function rangoDe(k, d1, d2) { const g = rango, x = desdeC, y = hastaC; rango = k; desdeC = d1; hastaC = d2; const r = rangoFechas(); rango = g; desdeC = x; hastaC = y; return r; }
+const selRango = (id, val) => `<select id="${id}" style="width:auto">${[["hoy", "Hoy"], ["ayer", "Ayer"], ["7", "Últimos 7 días"], ["30", "Últimos 30 días"], ["mes", "Este mes"], ["mesant", "Mes pasado"], ["fechas", "Elegir fechas…"]].map(([k, t]) => `<option value="${k}" ${k === val ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+const empNom = id => { const e = EMPS.find(x => x.id === id); return e ? e.nombre : ""; };
+
+async function vGastos() {
+  const el = $("#v-gastos");
+  const [a, b, titulo] = rangoDe(gRango, gDesde, gHasta);
+  let gs, cm;
+  try { [gs, cm] = await Promise.all([DB.gastosRango(a, b), DB.cajaMovsRango(a, b)]); } catch (e) { return falla(e); }
+  const cajaG = cm.filter(m => m.tipo === "gasto");
+  const porCat = {};
+  gs.forEach(g => porCat[g.categoria] = (porCat[g.categoria] || 0) + +g.monto);
+  const cajaT = r2(cajaG.reduce((x, m) => x + +m.monto, 0));
+  if (cajaT) porCat["Gastos de caja"] = cajaT;
+  const total = r2(Object.values(porCat).reduce((x, y) => x + y, 0));
+  const sue = r2(porCat["Sueldos y personal"] || 0);
+  const lista = gs.filter(g => !gCat || g.categoria === gCat);
+  el.innerHTML = `<div class="row" style="margin-bottom:12px"><h2 class="grow">Gastos</h2>${selRango("gRg", gRango)}
+      <span class="row" ${gRango === "fechas" ? "" : "hidden"}><input type="date" id="gd1" value="${gDesde}" style="width:auto"><input type="date" id="gd2" value="${gHasta}" style="width:auto"></span>
+      <button class="btn y" id="nuevoG">+ Anotar gasto</button></div>
+    <p class="muted" style="margin-top:-6px">${esc(titulo)}</p>
+    <div class="kpis">
+      <div class="kpi hl"><small>Total gastado</small><b>${$$(total)}</b></div>
+      <div class="kpi"><small>Sueldos y personal</small><b>${$$(sue)}</b></div>
+      <div class="kpi"><small>Compras de insumos</small><b>${$$(porCat["Compras de insumos"] || 0)}</b></div>
+      <div class="kpi"><small>Gastos de caja</small><b>${$$(cajaT)}</b><div class="muted" style="font-size:12px">anotados al cerrar caja</div></div>
+    </div>
+    <div class="two">
+      <div class="card"><h3>Por categoría</h3>${barras(porCat, $$)}</div>
+      <div class="card"><h3>Gastos fijos de cada mes</h3><p class="muted" style="margin:4px 0 8px">Para no olvidarte: toca uno para anotarlo con la fecha de hoy.</p>
+        <div class="opts">${["Arriendo", "Luz, agua e internet", "IESS", "Gas", "Impuestos (SRI)"].map(c => `<button type="button" data-gfijo="${esc(c)}">${esc(c)}</button>`).join("")}</div></div>
+    </div>
+    <div class="card scroll" style="margin-top:14px"><div class="row"><h3 class="grow">Detalle</h3>
+        <select id="gCat" style="width:auto"><option value="">Todas las categorías</option>${CATS_G.map(c => `<option ${c === gCat ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>
+        <button class="btn o s" id="csvG">Descargar Excel (CSV)</button></div>
+      <table><tr><th>Fecha</th><th>Categoría</th><th>Concepto</th><th>Pago</th><th class="n">Monto</th><th></th></tr>
+      ${lista.map(g => `<tr><td style="white-space:nowrap">${fecha(g.fecha + "T12:00")}</td><td>${esc(g.categoria)}</td>
+        <td>${esc(g.concepto)}${g.empleado_id ? `<div class="muted" style="font-size:12px">👤 ${esc(empNom(g.empleado_id))}</div>` : ""}${g.proveedor ? `<div class="muted" style="font-size:12px">${esc(g.proveedor)}</div>` : ""}</td>
+        <td>${esc(MET_G[g.metodo] || g.metodo)}${g.caja_id ? '<div class="muted" style="font-size:12px">de la caja</div>' : ""}</td><td class="n"><b>${$$(g.monto)}</b></td>
+        <td><button class="btn o s" data-gedit="${g.id}" title="Editar">✎</button></td></tr>`).join("")}
+      ${!gCat ? cajaG.map(m => `<tr><td style="white-space:nowrap">${fecha(m.creado)}</td><td>Gastos de caja</td><td>${esc(m.concepto)}</td><td>Efectivo<div class="muted" style="font-size:12px">de la caja</div></td><td class="n"><b>${$$(m.monto)}</b></td><td></td></tr>`).join("") : ""}
+      ${!lista.length && (gCat || !cajaG.length) ? '<tr><td colspan=6 class="muted">No hay gastos en estas fechas. Anota arriendo, luz, gas, compras, sueldos…</td></tr>' : ""}</table></div>`;
+  $("#gRg").addEventListener("change", e => { gRango = e.target.value; vGastos(); });
+  ["gd1", "gd2"].forEach(k => $("#" + k).addEventListener("change", e => { if (k === "gd1") gDesde = e.target.value; else gHasta = e.target.value; vGastos(); }));
+  $("#gCat").addEventListener("change", e => { gCat = e.target.value; vGastos(); });
+  $("#nuevoG").addEventListener("click", () => editarGasto(null));
+  $("#csvG").addEventListener("click", () => bajar(`gastos-${dia(a)}.csv`, [["Fecha", "Categoría", "Concepto", "Empleado", "Proveedor", "Forma de pago", "De la caja", "Monto"],
+    ...gs.map(g => [g.fecha, g.categoria, g.concepto, empNom(g.empleado_id), g.proveedor, MET_G[g.metodo] || g.metodo, g.caja_id ? "Sí" : "", csvN(+g.monto)]),
+    ...cajaG.map(m => [dia(m.creado), "Gastos de caja", m.concepto, "", "", "Efectivo", "Sí", csvN(+m.monto)])]));
+  el.querySelectorAll("[data-gfijo]").forEach(x => x.addEventListener("click", () => editarGasto(null, { categoria: x.dataset.gfijo })));
+  el.querySelectorAll("[data-gedit]").forEach(x => x.addEventListener("click", () => editarGasto(gs.find(g => g.id == x.dataset.gedit))));
+}
+
+function editarGasto(g, preset) {
+  const n = !g;
+  g = g || { fecha: dia(new Date()), categoria: "Otros", concepto: "", monto: "", metodo: "efectivo", proveedor: "", empleado_id: null, ...(preset || {}) };
+  const w = ventana(`<form><h2>${n ? "Anotar gasto" : "Editar gasto"}</h2>
+    <div class="row"><label class="grow">Monto<input id="gm" inputmode="decimal" required value="${esc(g.monto)}" placeholder="0,00"></label>
+      <label class="grow">Fecha<input id="gf" type="date" required value="${esc(g.fecha)}"></label></div>
+    <label>Categoría<select id="gc">${CATS_G.map(c => `<option ${c === g.categoria ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
+    <label>Concepto<input id="gco" maxlength="120" value="${esc(g.concepto)}" placeholder="ej. luz de noviembre, 3 cilindros de gas…"></label>
+    <div class="row"><label class="grow">Pagado con<select id="gme">${Object.entries(MET_G).map(([k, t]) => `<option value="${k}" ${k === g.metodo ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label class="grow">Proveedor <small>(opcional)</small><input id="gp" maxlength="60" value="${esc(g.proveedor)}"></label></div>
+    <label id="geL">Empleado <small>(si es un pago a alguien del personal)</small><select id="ge"><option value="">—</option>${EMPS.map(e => `<option value="${e.id}" ${e.id === g.empleado_id ? "selected" : ""}>${esc(e.nombre)}${e.activo ? "" : " (ya no trabaja)"}</option>`).join("")}</select></label>
+    ${n && CAJA ? '<label class="chk"><input type="checkbox" id="gcj"> Salió del efectivo de la caja (se resta en el cierre)</label>' : ""}
+    <div class="row">${n ? "" : '<button type="button" class="btn r" id="gdel">Borrar</button>'}<button class="btn y grow">Guardar</button></div></form>`);
+  setTimeout(() => w.querySelector("#gm").focus(), 50);
+  const sync = () => { const sueldo = w.querySelector("#gc").value === "Sueldos y personal"; w.querySelector("#geL").style.display = sueldo || w.querySelector("#ge").value ? "" : "none"; const cj = w.querySelector("#gcj"); if (cj && w.querySelector("#gme").value !== "efectivo") cj.checked = false; };
+  w.querySelector("#gc").addEventListener("change", sync); w.querySelector("#gme").addEventListener("change", sync); sync();
+  w.querySelector("form").addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const m = num(w.querySelector("#gm").value);
+    if (!(m > 0)) return msg("Escribe el monto en dólares.", true);
+    const cj = w.querySelector("#gcj");
+    const d = { id: g.id, fecha: w.querySelector("#gf").value || dia(new Date()), categoria: w.querySelector("#gc").value, concepto: w.querySelector("#gco").value.trim(), monto: r2(m),
+      metodo: w.querySelector("#gme").value, proveedor: w.querySelector("#gp").value.trim(), empleado_id: +w.querySelector("#ge").value || null, caja_id: cj && cj.checked && CAJA ? CAJA.id : null };
+    if (d.caja_id && d.metodo !== "efectivo") d.caja_id = null;
+    try { await DB.guardarGasto(d); cerrar(); msg("Gasto guardado."); refrescarVista(); } catch (x) { falla(x); }
+  });
+  const del = w.querySelector("#gdel");
+  if (del) del.addEventListener("click", async () => {
+    if (!confirm("¿Borrar este gasto?")) return;
+    try { await DB.borrarGasto(g.id); cerrar(); msg("Borrado."); refrescarVista(); } catch (x) { falla(x); }
+  });
+}
+function refrescarVista() { if (tab === "gastos") vGastos(); else if (tab === "personal") vPersonal(); else if (tab === "caja") vCaja(); else if (tab === "reportes") vReportes(); }
+
+// ============================================================
+//  PERSONAL (solo dueño)
+// ============================================================
+const alMes = e => r2(+e.sueldo * ({ mensual: 1, quincenal: 2, semanal: 52 / 12, diario: 26 }[e.frecuencia] || 1));
+async function vPersonal() {
+  const el = $("#v-personal");
+  const h = hoy0(), ini = new Date(h.getFullYear(), h.getMonth(), 1), fin = new Date(h.getFullYear(), h.getMonth() + 1, 1);
+  let gs;
+  try { gs = await DB.gastosRango(ini, fin); } catch (e) { return falla(e); }
+  const pagado = {};
+  gs.filter(g => g.empleado_id).forEach(g => pagado[g.empleado_id] = (pagado[g.empleado_id] || 0) + +g.monto);
+  const act = EMPS.filter(e => e.activo), inact = EMPS.filter(e => !e.activo);
+  const nomina = r2(act.reduce((x, e) => x + alMes(e), 0));
+  const pagMes = r2(Object.values(pagado).reduce((x, y) => x + y, 0));
+  const mesN = h.toLocaleDateString("es-EC", { month: "long" });
+  const fila = e => { const p = pagado[e.id] || 0, f = alMes(e); return `<tr class="${e.activo ? "" : "off"}"><td><b>${esc(e.nombre)}</b><div class="muted" style="font-size:12px">${esc(e.cargo)}${e.telefono ? " · " + esc(e.telefono) : ""}</div></td>
+      <td class="n">${$$(e.sueldo)}<div class="muted" style="font-size:12px">${esc(FREC[e.frecuencia] || e.frecuencia)}</div></td>
+      <td class="n">${$$(f)}</td><td class="n"><b>${$$(p)}</b>${e.activo && f ? `<div class="muted" style="font-size:12px">${p >= f - 0.005 ? "✔ completo" : "falta " + $$(f - p)}</div>` : ""}</td>
+      <td><div class="row" style="justify-content:flex-end;gap:4px;flex-wrap:nowrap">${e.activo ? `<button class="btn g s" data-emp="pagar" data-id="${e.id}">Pagar</button>` : ""}
+        <button class="btn o s" data-emp="hist" data-id="${e.id}" title="Pagos">🕑</button><button class="btn o s" data-emp="editar" data-id="${e.id}" title="Editar">✎</button></div></td></tr>`; };
+  el.innerHTML = `<div class="row" style="margin-bottom:12px"><h2 class="grow">Personal</h2><button class="btn y" id="nuevoE">+ Agregar persona</button></div>
+    <div class="kpis">
+      <div class="kpi"><small>Trabajando</small><b>${act.length}</b></div>
+      <div class="kpi"><small>Nómina al mes (aprox.)</small><b>${$$(nomina)}</b></div>
+      <div class="kpi hl"><small>Pagado en ${esc(mesN)}</small><b>${$$(pagMes)}</b></div>
+      <div class="kpi"><small>Falta pagar en ${esc(mesN)}</small><b>${$$(Math.max(0, nomina - pagMes))}</b></div>
+    </div>
+    <div class="card scroll"><table><tr><th>Persona</th><th class="n">Sueldo</th><th class="n">Al mes</th><th class="n">Pagado en ${esc(mesN)}</th><th></th></tr>
+      ${act.map(fila).join("") || '<tr><td colspan=5 class="muted">Agrega a tu personal: nombre, cargo y sueldo.</td></tr>'}
+      ${inact.length ? `<tr><td colspan=5 class="muted" style="padding-top:16px">Ya no trabajan</td></tr>${inact.map(fila).join("")}` : ""}</table></div>
+    <p class="muted">Cada pago (sueldo, quincena, adelanto, bono, décimos) queda en <b>Gastos</b> como "Sueldos y personal" y se resta en los reportes. El aporte al IESS anótalo en Gastos con la categoría IESS.</p>`;
+  $("#nuevoE").addEventListener("click", () => editarEmpleado(null));
+}
+$("#v-personal").addEventListener("click", async e => {
+  const b = e.target.closest("[data-emp]"); if (!b) return;
+  const em = EMPS.find(x => x.id == b.dataset.id); if (!em) return;
+  if (b.dataset.emp === "editar") return editarEmpleado(em);
+  if (b.dataset.emp === "pagar") return pagarEmpleado(em);
+  try {
+    const ps = await DB.gastosEmpleado(em.id);
+    ventana(`<div class="in"><h2>Pagos a ${esc(em.nombre)}</h2><div class="scroll"><table><tr><th>Fecha</th><th>Concepto</th><th>Pago</th><th class="n">Monto</th></tr>
+      ${ps.map(g => `<tr><td style="white-space:nowrap">${fecha(g.fecha + "T12:00")}</td><td>${esc(g.concepto)}</td><td>${esc(MET_G[g.metodo] || g.metodo)}</td><td class="n">${$$(g.monto)}</td></tr>`).join("") || '<tr><td colspan=4 class="muted">Todavía no hay pagos.</td></tr>'}
+      </table></div>${ps.length ? `<p class="muted" style="margin:0">Total: <b>${$$(ps.reduce((x, g) => x + +g.monto, 0))}</b></p>` : ""}</div>`);
+  } catch (x) { falla(x); }
+});
+function pagarEmpleado(em) {
+  const conceptos = ["Sueldo", "Quincena", "Semana", "Pago del día", "Adelanto", "Bono", "Horas extra", "Décimo tercero", "Décimo cuarto", "Vacaciones", "Liquidación"];
+  const def = { mensual: "Sueldo", quincenal: "Quincena", semanal: "Semana", diario: "Pago del día" }[em.frecuencia] || "Sueldo";
+  const w = ventana(`<form><h2>Pagar a ${esc(em.nombre)}</h2>
+    <div class="opts" id="pc">${conceptos.map(c => `<button type="button" data-c="${esc(c)}" aria-pressed="${c === def}">${esc(c)}</button>`).join("")}</div>
+    <div class="row"><label class="grow">Monto<input id="pm" inputmode="decimal" required value="${esc((+em.sueldo).toFixed(2))}"></label>
+      <label class="grow">Fecha<input id="pf" type="date" value="${dia(new Date())}"></label></div>
+    <div class="row"><label class="grow">Pagado con<select id="pme">${Object.entries(MET_G).map(([k, t]) => `<option value="${k}">${t}</option>`).join("")}</select></label>
+      <label class="grow">Nota <small>(opcional)</small><input id="pn" maxlength="80" placeholder="ej. 1-15 de diciembre"></label></div>
+    ${CAJA ? '<label class="chk"><input type="checkbox" id="pcj"> Salió del efectivo de la caja</label>' : ""}
+    <button class="btn g">Guardar pago</button></form>`);
+  let con = def;
+  w.querySelector("#pc").addEventListener("click", ev => { const x = ev.target.closest("[data-c]"); if (!x) return; con = x.dataset.c; w.querySelectorAll("#pc button").forEach(y => y.setAttribute("aria-pressed", y === x)); if (["Adelanto", "Bono", "Horas extra"].includes(con)) { w.querySelector("#pm").value = ""; w.querySelector("#pm").focus(); } });
+  w.querySelector("form").addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const m = num(w.querySelector("#pm").value); if (!(m > 0)) return msg("Escribe el monto.", true);
+    const met = w.querySelector("#pme").value, cj = w.querySelector("#pcj"), nota = w.querySelector("#pn").value.trim();
+    try {
+      await DB.guardarGasto({ fecha: w.querySelector("#pf").value || dia(new Date()), categoria: "Sueldos y personal", concepto: con + (nota ? " · " + nota : ""), monto: r2(m), metodo: met, empleado_id: em.id, caja_id: cj && cj.checked && met === "efectivo" && CAJA ? CAJA.id : null });
+      cerrar(); msg(`Pago de ${$$(m)} a ${em.nombre} guardado.`); vPersonal();
+    } catch (x) { falla(x); }
+  });
+}
+function editarEmpleado(em) {
+  const n = !em; em = em || { nombre: "", cargo: "", cedula: "", telefono: "", sueldo: "", frecuencia: "mensual", ingreso: dia(new Date()), activo: true, notas: "" };
+  const w = ventana(`<form><h2>${n ? "Agregar persona" : "Editar · " + esc(em.nombre)}</h2>
+    <div class="row"><label class="grow">Nombre<input id="en" maxlength="60" required value="${esc(em.nombre)}"></label>
+      <label class="grow">Cargo<input id="ec" maxlength="40" list="cargos" value="${esc(em.cargo)}" placeholder="Cocinero, mesera…"></label></div>
+    <datalist id="cargos">${["Cocinero/a", "Ayudante de cocina", "Mesero/a", "Cajero/a", "Delivery", "Limpieza", "Administrador/a"].map(c => `<option>${c}</option>`).join("")}</datalist>
+    <div class="row"><label class="grow">Sueldo<input id="es" inputmode="decimal" required value="${esc(em.sueldo)}" placeholder="470,00"></label>
+      <label class="grow">Se le paga<select id="ef">${Object.entries(FREC).map(([k, t]) => `<option value="${k}" ${k === em.frecuencia ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
+    <div class="row"><label class="grow">Cédula <small>(opcional)</small><input id="eci" inputmode="numeric" maxlength="13" value="${esc(em.cedula)}"></label>
+      <label class="grow">Teléfono <small>(opcional)</small><input id="et" inputmode="tel" maxlength="20" value="${esc(em.telefono)}"></label>
+      <label class="grow">Entró el<input id="ei" type="date" value="${esc(em.ingreso || "")}"></label></div>
+    <label>Notas <small>(opcional)</small><input id="eno" maxlength="200" value="${esc(em.notas)}"></label>
+    ${n ? "" : `<label class="chk"><input type="checkbox" id="ea" ${em.activo ? "checked" : ""}> Sigue trabajando aquí</label>`}
+    <button class="btn y">Guardar</button></form>`);
+  setTimeout(() => w.querySelector("#en").focus(), 50);
+  w.querySelector("form").addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const su = num(w.querySelector("#es").value); if (isNaN(su) || su < 0) return msg("Escribe el sueldo en dólares.", true);
+    const ea = w.querySelector("#ea");
+    const d = { id: em.id, nombre: w.querySelector("#en").value.trim(), cargo: w.querySelector("#ec").value.trim(), sueldo: r2(su), frecuencia: w.querySelector("#ef").value,
+      cedula: w.querySelector("#eci").value.trim(), telefono: w.querySelector("#et").value.trim(), ingreso: w.querySelector("#ei").value || null, notas: w.querySelector("#eno").value.trim(), activo: ea ? ea.checked : true };
+    if (!d.nombre) return;
+    try { await DB.guardarEmpleado(d); EMPS = await DB.empleados(); cerrar(); msg("Guardado."); vPersonal(); } catch (x) { falla(x); }
+  });
 }
 
 // ---------- modo prueba ----------

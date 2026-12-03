@@ -6,6 +6,7 @@
 
 const hoy0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
 const r2 = n => Math.round((+n || 0) * 100) / 100;
+const dia = d => { const x = new Date(d); return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"); };
 const totalItems = items => r2(items.reduce((s, it) => s + (+it.p || 0) * (+it.q || 1), 0));
 
 // ============================================================
@@ -74,8 +75,10 @@ function Supa(sb) {
     async porCobrar() { return ok(await sb.from("ventas").select("*").eq("pagado", false).eq("anulada", false).order("creado")); },
     async ventasDesde(d) { return ok(await sb.from("ventas").select("*").gte("creado", d.toISOString()).order("creado", { ascending: false }).limit(300)); },
     async ventasRango(a, b) { return todo(() => sb.from("ventas").select("*").gte("creado", a.toISOString()).lt("creado", b.toISOString()).order("creado")); },
-    async crearPedido(tipo, mesa, nombre, items) {
-      return ok(await sb.rpc("crear_pedido_local", { p_tipo: tipo, p_mesa: mesa, p_nombre: nombre, p_items: items }));
+    async crearPedido(tipo, mesa, nombre, items, extra) {
+      const x = extra || {};
+      return ok(await sb.rpc("crear_pedido_local", { p_tipo: tipo, p_mesa: mesa, p_nombre: nombre, p_items: items,
+        p_telefono: x.telefono || "", p_direccion: x.direccion || "", p_hora: x.hora || "" }));
     },
     async cobrar(id, c) {
       const caja = await this.cajaAbierta();
@@ -98,11 +101,13 @@ function Supa(sb) {
       return c;
     },
     async cajaDetalle(id) {
-      const [ventas, movs] = await Promise.all([
+      const [ventas, movs, gastos] = await Promise.all([
         todo(() => sb.from("ventas").select("*").eq("caja_id", id).eq("pagado", true).order("pagado_en")),
-        ok(await sb.from("caja_movs").select("*").eq("caja_id", id).order("creado"))
+        ok(await sb.from("caja_movs").select("*").eq("caja_id", id).order("creado")),
+        ok(await sb.rpc("gastos_caja", { cid: id }))
       ]);
-      return { ventas, movs };
+      // gastos del negocio que se pagaron con el efectivo de esta caja
+      return { ventas, movs: movs.concat(gastos.map(g => ({ id: "g" + g.id, caja_id: id, creado: g.creado, tipo: "gasto", monto: g.monto, concepto: g.concepto, usuario: g.usuario }))) };
     },
     async cajaMov(cajaId, tipo, monto, concepto) { ok(await sb.from("caja_movs").insert({ caja_id: cajaId, tipo, monto, concepto, usuario: email })); },
     async cerrarCaja(id, esperado, contado, notas) {
@@ -110,6 +115,24 @@ function Supa(sb) {
       if (!rows.length) throw new Error("ya_cerrada");
     },
     async cajas() { return ok(await sb.from("cajas").select("*").order("abierta", { ascending: false }).limit(30)); },
+    async cajaMovsRango(a, b) { return todo(() => sb.from("caja_movs").select("*").gte("creado", a.toISOString()).lt("creado", b.toISOString()).order("creado")); },
+
+    // ---- gastos y personal (solo admin) ----
+    async gastosRango(a, b) { return todo(() => sb.from("gastos").select("*").gte("fecha", dia(a)).lt("fecha", dia(b)).order("fecha", { ascending: false }).order("id", { ascending: false })); },
+    async gastosEmpleado(eid) { return ok(await sb.from("gastos").select("*").eq("empleado_id", eid).order("fecha", { ascending: false }).limit(200)); },
+    async guardarGasto(g) {
+      const f = { fecha: g.fecha, categoria: g.categoria, concepto: g.concepto || "", monto: g.monto, metodo: g.metodo, proveedor: g.proveedor || "", empleado_id: g.empleado_id || null, usuario: email };
+      if (!g.id) f.caja_id = g.caja_id || null;
+      return g.id ? ok(await sb.from("gastos").update(f).eq("id", g.id).select().single())
+                  : ok(await sb.from("gastos").insert(f).select().single());
+    },
+    async borrarGasto(id) { ok(await sb.from("gastos").delete().eq("id", id)); },
+    async empleados() { return ok(await sb.from("empleados").select("*").order("activo", { ascending: false }).order("nombre")); },
+    async guardarEmpleado(e) {
+      const f = { nombre: e.nombre, cargo: e.cargo || "", cedula: e.cedula || "", telefono: e.telefono || "", sueldo: e.sueldo || 0, frecuencia: e.frecuencia, ingreso: e.ingreso || null, activo: e.activo !== false, notas: e.notas || "" };
+      return e.id ? ok(await sb.from("empleados").update(f).eq("id", e.id).select().single())
+                  : ok(await sb.from("empleados").insert(f).select().single());
+    },
 
     // ---- en vivo ----
     alCambiar(cb) {
@@ -140,7 +163,7 @@ const MENU = [
 ];
 
 function semilla() {
-  const s = { seq: 1, productos: [], insumos: [], recetas: [], movimientos: [], cajas: [], caja_movs: [], ventas: [] };
+  const s = { seq: 1, productos: [], insumos: [], recetas: [], movimientos: [], cajas: [], caja_movs: [], ventas: [], empleados: [], gastos: [] };
   const id = () => s.seq++;
   let orden = 0;
   MENU.forEach(([cat, ps]) => ps.forEach(([n, p, o]) => s.productos.push({ id: id(), nombre: n, categoria: cat, precio: p, opciones: o || [], activo: true, orden: orden++ })));
@@ -179,6 +202,17 @@ function semilla() {
     caja.esperado = r2(20 + efectivo); caja.contado = r2(caja.esperado + pick([0, 0, 0, -1.5, 0.25]));
     s.cajas.push(caja);
   }
+  // personal y gastos de ejemplo
+  [["Rosa Quishpe","Cocinera",520,"mensual"],["Diego Andrade","Ayudante de cocina",480,"quincenal"],["Karla Mena","Mesera",470,"mensual"],["Jhon Caiza","Delivery",15,"diario"]]
+    .forEach(([n, c, su, f]) => s.empleados.push({ id: id(), nombre: n, cargo: c, cedula: "", telefono: "", sueldo: su, frecuencia: f, ingreso: "2025-03-01", activo: true, notas: "", creado: new Date().toISOString() }));
+  const hace = n => { const d = new Date(); d.setDate(d.getDate() - n); return dia(d); };
+  const G = (n, cat, con, monto, met, emp) => s.gastos.push({ id: id(), fecha: hace(n), categoria: cat, concepto: con, monto, metodo: met || "transferencia", proveedor: "", empleado_id: emp || null, caja_id: null, usuario: "demo", creado: new Date().toISOString() });
+  G(13, "Arriendo", "Local Av. Tomás de Berlanga", 900); G(12, "Luz, agua e internet", "Luz", 85); G(12, "Luz, agua e internet", "Internet", 35);
+  G(10, "Gas", "3 cilindros", 9, "efectivo"); G(9, "Compras de insumos", "Mercado: carnes y verduras", 210); G(6, "Compras de insumos", "Tortillas", 45, "efectivo");
+  G(4, "Publicidad", "Anuncio Instagram", 25, "tarjeta"); G(3, "Compras de insumos", "Cerveza (distribuidor)", 160); G(2, "Gas", "2 cilindros", 6, "efectivo");
+  const E = n => s.empleados.find(e => e.nombre === n).id;
+  G(8, "Sueldos y personal", "Quincena", 240, "transferencia", E("Diego Andrade")); G(5, "Sueldos y personal", "Adelanto", 50, "efectivo", E("Rosa Quishpe"));
+  for (let d = 7; d >= 1; d--) G(d, "Sueldos y personal", "Pago del día", 15, "efectivo", E("Jhon Caiza"));
   return s;
 }
 
@@ -186,6 +220,7 @@ function Demo() {
   const KEY = "pico-sistema-demo";
   let s;
   try { s = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
+  if (s && s.productos && !s.gastos) { s.empleados = []; s.gastos = []; }
   if (!s || !s.productos) { s = semilla(); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
   const subs = [];
   let ult = "";
@@ -272,9 +307,11 @@ function Demo() {
     async porCobrar() { return cp(s.ventas.filter(v => !v.pagado && !v.anulada)); },
     async ventasDesde(d) { return cp(s.ventas.filter(v => new Date(v.creado) >= d).reverse().slice(0, 300)); },
     async ventasRango(a, b) { return cp(s.ventas.filter(v => { const t = new Date(v.creado); return t >= a && t < b; })); },
-    async crearPedido(tipo, mesa, nombre, items) {
+    async crearPedido(tipo, mesa, nombre, items, extra) {
       const it = items.map(x => { const p = s.productos.find(y => y.nombre === x.n); return { n: x.n, o: x.o || "", nt: x.nt || "", q: x.q, p: p ? p.precio : x.p }; });
-      const v = nueva("local", tipo, mesa, nombre, it, false); v.usuario = "prueba@pico"; save(); return v.id;
+      const v = nueva("local", tipo, mesa, nombre, it, false); v.usuario = "prueba@pico";
+      const x = extra || {}; v.telefono = x.telefono || ""; v.direccion = x.direccion || ""; v.hora = x.hora || "";
+      save(); return v.id;
     },
     async cobrar(vid, c) {
       const caja = abierta(); if (!caja) throw new Error("sin_caja");
@@ -292,7 +329,25 @@ function Demo() {
       s.ventas.forEach(v => { if (v.pagado && v.caja_id == null && new Date(v.creado) >= h) v.caja_id = c.id; });
       save(); return cp(c);
     },
-    async cajaDetalle(cid) { return { ventas: cp(s.ventas.filter(v => v.caja_id === cid && v.pagado)), movs: cp(s.caja_movs.filter(m => m.caja_id === cid)) }; },
+    async cajaDetalle(cid) {
+      const gs = s.gastos.filter(g => g.caja_id === cid).map(g => ({ id: "g" + g.id, caja_id: cid, creado: g.creado, tipo: "gasto", monto: g.monto, concepto: g.categoria + (g.concepto ? " · " + g.concepto : ""), usuario: g.usuario }));
+      return { ventas: cp(s.ventas.filter(v => v.caja_id === cid && v.pagado)), movs: cp(s.caja_movs.filter(m => m.caja_id === cid)).concat(gs) };
+    },
+    async cajaMovsRango(a, b) { return cp(s.caja_movs.filter(m => { const t = new Date(m.creado); return t >= a && t < b; })); },
+    async gastosRango(a, b) { const x = dia(a), y = dia(b); return cp(s.gastos.filter(g => g.fecha >= x && g.fecha < y)).sort((p, q) => q.fecha.localeCompare(p.fecha) || q.id - p.id); },
+    async gastosEmpleado(eid) { return cp(s.gastos.filter(g => g.empleado_id === eid)).sort((p, q) => q.fecha.localeCompare(p.fecha) || q.id - p.id); },
+    async guardarGasto(g) {
+      if (g.id) { const x = s.gastos.find(y => y.id === g.id); if (x) Object.assign(x, { fecha: g.fecha, categoria: g.categoria, concepto: g.concepto || "", monto: g.monto, metodo: g.metodo, proveedor: g.proveedor || "", empleado_id: g.empleado_id || null }); }
+      else s.gastos.push({ id: id(), fecha: g.fecha, categoria: g.categoria, concepto: g.concepto || "", monto: g.monto, metodo: g.metodo, proveedor: g.proveedor || "", empleado_id: g.empleado_id || null, caja_id: g.caja_id || null, usuario: "prueba@pico", creado: now() });
+      save();
+    },
+    async borrarGasto(gid) { s.gastos = s.gastos.filter(g => g.id !== gid); save(); },
+    async empleados() { return cp(s.empleados).sort((a, b) => (b.activo - a.activo) || a.nombre.localeCompare(b.nombre)); },
+    async guardarEmpleado(e) {
+      const f = { nombre: e.nombre, cargo: e.cargo || "", cedula: e.cedula || "", telefono: e.telefono || "", sueldo: e.sueldo || 0, frecuencia: e.frecuencia, ingreso: e.ingreso || null, activo: e.activo !== false, notas: e.notas || "" };
+      if (e.id) Object.assign(s.empleados.find(x => x.id === e.id), f); else s.empleados.push({ id: id(), creado: now(), ...f });
+      save();
+    },
     async cajaMov(cid, tipo, monto, concepto) { s.caja_movs.push({ id: id(), caja_id: cid, creado: now(), tipo, monto, concepto, usuario: "prueba@pico" }); save(); },
     async cerrarCaja(cid, esperado, contado, notas) { const c = s.cajas.find(x => x.id === cid); if (!c || c.cerrada) throw new Error("ya_cerrada"); Object.assign(c, { cerrada: now(), esperado, contado, notas, cerro: "prueba@pico" }); save(); },
     async cajas() { return cp(s.cajas).sort((a, b) => b.abierta.localeCompare(a.abierta)).slice(0, 30); },
@@ -300,5 +355,5 @@ function Demo() {
   };
 }
 
-window.PicoDatos = { Supa, Demo, totalItems, r2, hoy0 };
+window.PicoDatos = { Supa, Demo, totalItems, r2, hoy0, dia };
 })();

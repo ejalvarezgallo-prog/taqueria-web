@@ -36,6 +36,9 @@ $$;
 alter table public.pedidos add column if not exists tipo   text not null default 'mesa';
 alter table public.pedidos add column if not exists origen text not null default '';
 alter table public.pedidos add column if not exists pago   text not null default '';
+alter table public.pedidos add column if not exists telefono  text not null default '';
+alter table public.pedidos add column if not exists direccion text not null default '';
+alter table public.pedidos add column if not exists hora      text not null default '';
 -- Mismos estados que usa el cobro con Payphone (no cambia nada si ya existen).
 alter table public.pedidos drop constraint if exists pedidos_estado_check;
 alter table public.pedidos add constraint pedidos_estado_check
@@ -232,8 +235,10 @@ create trigger pedido_a_venta after insert or update of estado on public.pedidos
 
 
 -- ---------- 7. Acciones del sistema (solo personal) ----------
--- Comanda tomada en el local: entra a la cocina como cualquier otra.
-create or replace function public.crear_pedido_local(p_tipo text, p_mesa text, p_nombre text, p_items jsonb)
+-- Comanda tomada en el local o por teléfono: entra a la cocina como cualquier otra.
+drop function if exists public.crear_pedido_local(text, text, text, jsonb);
+create or replace function public.crear_pedido_local(p_tipo text, p_mesa text, p_nombre text, p_items jsonb,
+  p_telefono text default '', p_direccion text default '', p_hora text default '')
 returns uuid language plpgsql security definer set search_path = public as $$
 declare v_id uuid := gen_random_uuid(); v_total numeric := 0; it jsonb; v_items jsonb := '[]'; pr numeric; q int;
 begin
@@ -248,10 +253,11 @@ begin
     v_items := v_items || jsonb_build_object('n', left(it ->> 'n', 60), 'o', left(coalesce(it ->> 'o', ''), 40),
                                              'nt', left(coalesce(it ->> 'nt', ''), 80), 'q', q, 'p', pr);
   end loop;
-  insert into public.pedidos (id, mesa, nombre, items, total, estado, tipo, origen)
+  insert into public.pedidos (id, mesa, nombre, items, total, estado, tipo, origen, telefono, direccion, hora)
   values (v_id,
           case p_tipo when 'mesa' then left(coalesce(p_mesa, ''), 3) when 'llevar' then 'LLEVAR' else 'DOMICILIO' end,
-          left(coalesce(p_nombre, ''), 40), v_items, round(v_total, 2), 'nuevo', p_tipo, 'local');
+          left(coalesce(p_nombre, ''), 40), v_items, round(v_total, 2), 'nuevo', p_tipo, 'local',
+          left(coalesce(p_telefono, ''), 20), left(coalesce(p_direccion, ''), 200), left(coalesce(p_hora, ''), 20));
   update public.ventas set usuario = coalesce(auth.jwt() ->> 'email', '') where id = v_id;
   return v_id;
 end $$;
@@ -266,11 +272,11 @@ begin
   update public.pedidos set estado = 'cancelado' where id = vid and estado <> 'cancelado';
 end $$;
 
-revoke all on function public.crear_pedido_local(text, text, text, jsonb) from public, anon;
+revoke all on function public.crear_pedido_local(text, text, text, jsonb, text, text, text) from public, anon;
 revoke all on function public.anular_venta(uuid, text) from public, anon;
 revoke all on function public.descontar_inventario(uuid) from public, anon, authenticated;
 revoke all on function public.devolver_inventario(uuid) from public, anon, authenticated;
-grant execute on function public.crear_pedido_local(text, text, text, jsonb) to authenticated;
+grant execute on function public.crear_pedido_local(text, text, text, jsonb, text, text, text) to authenticated;
 grant execute on function public.anular_venta(uuid, text) to authenticated;
 grant execute on function public.es_personal() to authenticated;
 grant execute on function public.es_admin() to authenticated;
@@ -299,6 +305,68 @@ end $$;
 do $$ begin
   alter publication supabase_realtime add table public.ventas;
 exception when others then null; end $$;
+
+
+-- ---------- 8b. Personal (empleados) y gastos del negocio: SOLO el dueño (admin) ----------
+-- Los cajeros y la cocina no ven sueldos ni gastos.
+create table if not exists public.empleados (
+  id         bigint generated always as identity primary key,
+  nombre     text not null,
+  cargo      text not null default '',                 -- cocinero, mesero, cajero, delivery...
+  cedula     text not null default '',
+  telefono   text not null default '',
+  sueldo     numeric(10,2) not null default 0 check (sueldo >= 0),
+  frecuencia text not null default 'mensual' check (frecuencia in ('mensual','quincenal','semanal','diario')),
+  ingreso    date,
+  activo     boolean not null default true,
+  notas      text not null default '',
+  creado     timestamptz not null default now()
+);
+
+-- Todo lo que sale de plata: arriendo, luz, gas, compras, sueldos, IESS...
+-- "caja_id" = se pagó con el efectivo de la caja abierta (cuenta en el cierre).
+create table if not exists public.gastos (
+  id          bigint generated always as identity primary key,
+  fecha       date not null default ((now() at time zone 'America/Guayaquil')::date),
+  categoria   text not null default 'Otros',
+  concepto    text not null default '',
+  monto       numeric(10,2) not null check (monto > 0),
+  metodo      text not null default 'efectivo' check (metodo in ('efectivo','transferencia','tarjeta','otro')),
+  proveedor   text not null default '',
+  empleado_id bigint references public.empleados(id) on delete set null,
+  caja_id     bigint references public.cajas(id) on delete set null,
+  usuario     text not null default '',
+  creado      timestamptz not null default now()
+);
+create index if not exists gastos_fecha_idx on public.gastos (fecha desc);
+create index if not exists gastos_empleado_idx on public.gastos (empleado_id);
+create index if not exists gastos_caja_idx on public.gastos (caja_id);
+
+-- Para el cierre de caja: los gastos pagados con efectivo de la caja (sin mostrar sueldos a detalle a los cajeros).
+create or replace function public.gastos_caja(cid bigint) returns table (id bigint, creado timestamptz, monto numeric, concepto text, usuario text)
+language sql stable security definer set search_path = public as $$
+  select g.id, g.creado, g.monto,
+         case when g.categoria = 'Sueldos y personal' and not public.es_admin() then 'Pago al personal'
+              else g.categoria || case when g.concepto <> '' then ' · ' || g.concepto else '' end end,
+         g.usuario
+    from public.gastos g
+   where g.caja_id = cid and public.es_personal()
+   order by g.creado;
+$$;
+revoke all on function public.gastos_caja(bigint) from public, anon;
+grant execute on function public.gastos_caja(bigint) to authenticated;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['empleados','gastos'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon', t);
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+    execute format('drop policy if exists "solo admin" on public.%I', t);
+    execute format('create policy "solo admin" on public.%I for all to authenticated using (public.es_admin()) with check (public.es_admin())', t);
+  end loop;
+end $$;
 
 
 -- ---------- 9. Menú inicial (el mismo de la web) ----------
@@ -363,3 +431,10 @@ insert into public.recetas (producto_id, insumo_id, cantidad)
 on conflict do nothing;
 
 -- Listo. Abre https://taqueria-pico-de-gallo.vercel.app/sistema/ con el usuario de la cocina.
+--
+-- RECOMENDADO para que la cocina NO vea ganancias, sueldos ni gastos:
+--  1) Authentication > Users > Add user: crea TU usuario (tu correo y una clave).
+--  2) Corre esto cambiando los dos correos:
+--     insert into public.personal (email, rol) values ('tu-correo@gmail.com', 'admin') on conflict (email) do update set rol = 'admin';
+--     update public.personal set rol = 'cajero' where email = 'correo-de-la-cocina@ejemplo.com';
+--  Así la cuenta de la cocina solo puede tomar comandas, cobrar e inventario.

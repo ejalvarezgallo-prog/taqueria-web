@@ -7,6 +7,8 @@
 <meta name="theme-color" content="#2b1a10">
 <meta name="robots" content="noindex">
 <link rel="icon" href="../img/logo.webp">
+<link rel="manifest" href="sistema.webmanifest">
+<link rel="apple-touch-icon" href="../img/app-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Work+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -83,7 +85,7 @@ main{padding:16px;max-width:1400px;margin:0 auto}
 .cart .nt{color:var(--red);font-weight:600}
 .tot{display:flex;justify-content:space-between;font-size:20px;font-weight:700;margin:10px 0}
 .tipo{display:flex;gap:6px}
-.tipo button{flex:1;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:8px;font-weight:700}
+.tipo button{flex:1;white-space:nowrap;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:8px;font-weight:700}
 .tipo button[aria-pressed=true]{background:var(--brown);color:#fff;border-color:var(--brown)}
 .cola{display:flex;flex-direction:column;gap:10px}
 .tk{background:#fff;border:1px solid var(--line);border-left:6px solid var(--yel);border-radius:12px;padding:10px 12px}
@@ -109,6 +111,11 @@ details.hist summary{cursor:pointer;font-weight:700;padding:6px 0}
 .bar i{display:block;height:16px;background:var(--yel);border-radius:4px;min-width:2px}
 .bar em{font-style:normal;font-variant-numeric:tabular-nums;white-space:nowrap}
 .low{background:#ffe1e1}
+.kpi.up b{color:var(--ok)}.kpi.down b{color:var(--red)}
+.kpi.hl.up b,.kpi.hl.down b{color:#fff}.kpi.hl.up{background:var(--grn)}.kpi.hl.down{background:var(--red)}
+.chk{flex-direction:row;align-items:center;gap:8px;font-weight:600}
+.chk input{width:auto;min-height:0}
+.off td{opacity:.55}
 .alert{background:#ffe1e1;border:1px solid #f3b3b3;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-weight:600}
 .scroll{overflow-x:auto}
 
@@ -185,6 +192,8 @@ dialog .x{position:absolute;right:10px;top:10px;border:0;background:#0000000d;bo
       <button data-tab="comandas" aria-current="true">Comandas<span class="badge" id="nPend" hidden></span></button>
       <button data-tab="caja">Caja</button>
       <button data-tab="inventario">Inventario<span class="badge" id="nLow" hidden></span></button>
+      <button data-tab="gastos" data-admin>Gastos</button>
+      <button data-tab="personal" data-admin>Personal</button>
       <button data-tab="menu" data-admin>Menú y recetas</button>
       <button data-tab="reportes" data-admin>Reportes</button>
     </nav>
@@ -208,10 +217,15 @@ dialog .x{position:absolute;right:10px;top:10px;border:0;background:#0000000d;bo
             <div id="prods"></div>
           </div>
           <div class="card cart" style="margin-top:14px">
-            <div class="tipo" id="tipo"><button data-t="mesa" aria-pressed="true">Mesa</button><button data-t="llevar" aria-pressed="false">Para llevar</button></div>
+            <div class="tipo" id="tipo"><button data-t="mesa" aria-pressed="true">Mesa</button><button data-t="llevar" aria-pressed="false">Para llevar</button><button data-t="domicilio" aria-pressed="false">Domicilio</button></div>
             <div class="row" style="margin-top:8px">
               <label class="grow" id="mesaL">Mesa<input id="mesa" inputmode="numeric" maxlength="3" placeholder="Número"></label>
-              <label class="grow">Nombre <small>(opcional)</small><input id="nombre" maxlength="40"></label>
+              <label class="grow">Nombre <small id="nomOpc">(opcional)</small><input id="nombre" maxlength="40"></label>
+              <label class="grow" id="telL" hidden>Teléfono<input id="tel" inputmode="tel" maxlength="20" placeholder="09…"></label>
+            </div>
+            <div class="row" id="dirR" hidden style="margin-top:8px">
+              <label class="grow">Dirección<input id="dir" maxlength="200" placeholder="Calle, número y referencia"></label>
+              <label style="width:150px">Hora<input id="hor" maxlength="20" placeholder="Lo antes posible"></label>
             </div>
             <ul id="cart"></ul>
             <p class="muted" id="cartVacio">Toca los platos para agregarlos.</p>
@@ -237,6 +251,10 @@ dialog .x{position:absolute;right:10px;top:10px;border:0;background:#0000000d;bo
     <section id="v-caja" hidden></section>
     <!-- INVENTARIO -->
     <section id="v-inventario" hidden></section>
+    <!-- GASTOS -->
+    <section id="v-gastos" hidden></section>
+    <!-- PERSONAL -->
+    <section id="v-personal" hidden></section>
     <!-- MENÚ -->
     <section id="v-menu" hidden></section>
     <!-- REPORTES -->
