@@ -244,6 +244,11 @@ body.kmode>*:not(#kitchen):not(script):not(.toast):not(template){display:none!im
 /* CART */
 .drawer{position:fixed;top:0;right:0;bottom:0;width:min(400px,100%);background:var(--night);border-left:2px solid var(--night3);z-index:80;transform:translateX(105%);transition:transform .3s;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-right:env(safe-area-inset-right,0px)}
 .drawer.open{transform:none}
+.domi-only{background:var(--yellow);color:var(--night);font-weight:800;border-radius:10px;padding:8px 12px;font-size:.92rem}
+.dirbox{display:flex;flex-direction:column;gap:8px;border:1px dashed var(--night3);border-radius:12px;padding:10px}
+.dirbox .geo{border:0;border-radius:10px;padding:10px 12px;font-weight:800;cursor:pointer;background:var(--turq);color:var(--night)}
+.geost{font-size:.82rem;color:var(--muted)}.geost.ok{color:#9be22d}.geost.no{color:#ff8aa8}
+.drawer{overflow-y:auto;overscroll-behavior:contain}.drawer .items{flex:0 0 auto;overflow:visible}
 .drawer header{display:flex;justify-content:space-between;align-items:center;padding:16px;border-bottom:1px solid var(--line)}
 .drawer header h3{font-size:1.3rem}
 .drawer .items{flex:1;overflow:auto;padding:8px 16px}
@@ -600,7 +605,7 @@ var D={
 "Ver reseñas en Google":"See reviews on Google","Escribe una reseña en Google":"Write a Google review","Tu opinión cuenta":"Your opinion matters",
 "Las reseñas de cada mesa en el recorrido 3D son de esta web; las de Google viven en Google Maps.":"The per-table reviews in the 3D tour belong to this site; Google reviews live on Google Maps.",
 "¿Comiste rico? Déjanos 5 estrellas y una foto de tu plato.":"Ate well? Leave us 5 stars and a photo of your dish.",
-"Idioma":"Language","Miércoles":"Wednesdays","Tacos a $1,25 todo el día":"$1.25 tacos all day","Viernes desde las 5 PM":"Fridays from 5 PM","Tacos a $1,25 y cocteles 3x2":"$1.25 tacos and 3-for-2 cocktails","Fines de semana":"Weekends","Torta mojada de chocolate":"Chocolate drenched cake","Pagos":"Payment","Deuna y efectivo":"Deuna and cash","Promos de la semana":"This week's deals"
+"Idioma":"Language","🛵 Solo entregas a domicilio dentro de Quito":"🛵 Home delivery only, within Quito","📍 Usar mi ubicación (obligatorio)":"📍 Use my location (required)","Necesitamos tu ubicación para confirmar que estás en Quito.":"We need your location to confirm you are in Quito.","Sector":"Neighborhood","Tipo de lugar":"Type of place","Elige…":"Choose…","Casa":"House","Departamento":"Apartment","Oficina":"Office","Calle principal":"Main street","Calle secundaria":"Cross street","Número, piso o referencia (opcional)":"Number, floor or landmark (optional)","Ej. La Carolina, Cumbayá, Quitumbe":"e.g. La Carolina, Cumbayá, Quitumbe","Ej. Av. Amazonas":"e.g. Av. Amazonas","Ej. Naciones Unidas":"e.g. Naciones Unidas","Ej. N36-12, edificio azul, piso 3":"e.g. N36-12, blue building, 3rd floor","✓ Ubicación guardada dentro de Quito. Si cambiaste de lugar, tócala otra vez.":"✓ Saved location in Quito. If you moved, tap it again.","Buscando tu ubicación…":"Finding your location…","Estás fuera de Quito. Por ahora solo entregamos dentro de Quito.":"You are outside Quito. For now we only deliver within Quito.","✓ Ubicación confirmada dentro de Quito.":"✓ Location confirmed within Quito.","No pudimos ver tu ubicación. Activa el permiso de ubicación y vuelve a tocar el botón.":"We could not get your location. Allow location access and tap the button again.","Tu navegador no comparte ubicación. Escríbenos por WhatsApp para tu pedido.":"Your browser does not share location. Message us on WhatsApp to order.","Toca «Usar mi ubicación»: solo entregamos dentro de Quito":"Tap “Use my location”: we only deliver within Quito","Escribe tu sector":"Enter your neighborhood","Elige si es casa, departamento u oficina":"Choose house, apartment or office","Escribe la calle principal":"Enter the main street","Escribe la calle secundaria":"Enter the cross street","Por ahora los pedidos por la página son solo a domicilio. En el local, pídele al mesero.":"For now, web orders are delivery only. At the restaurant, ask your server.","Miércoles":"Wednesdays","Tacos a $1,25 todo el día":"$1.25 tacos all day","Viernes desde las 5 PM":"Fridays from 5 PM","Tacos a $1,25 y cocteles 3x2":"$1.25 tacos and 3-for-2 cocktails","Fines de semana":"Weekends","Torta mojada de chocolate":"Chocolate drenched cake","Pagos":"Payment","Deuna y efectivo":"Deuna and cash","Promos de la semana":"This week's deals"
 };
 var P=[
 [/^Ver (.+) en 3D$/,function(m){return "View "+tr1(m[1])+" in 3D"}],
@@ -862,11 +867,22 @@ if(document.body)start();else document.addEventListener("DOMContentLoaded",start
   <footer>
     <div class="total"><span>Total</span><span id="cartTotal">$0,00</span></div>
     <form class="f" id="cartForm" onsubmit="return false">
-      <label>Para<select id="cartMode"><option>Comer en el local</option><option>Retirar en el local</option><option>Entrega a domicilio</option></select></label>
-      <label id="mesaWrap">Tu mesa<select id="cartMesa"></select></label>
+      <div class="domi-only">🛵 Solo entregas a domicilio dentro de Quito</div>
+      <select id="cartMode" hidden><option>Entrega a domicilio</option></select>
+      <label id="mesaWrap" hidden>Tu mesa<select id="cartMesa"></select></label>
       <label>Nombre<input id="cartName" maxlength="40" placeholder="Tu nombre" autocomplete="name"></label>
       <label id="telWrap" hidden>Teléfono (WhatsApp)<input id="cartTel" type="tel" inputmode="tel" maxlength="20" placeholder="09 1234 5678" autocomplete="tel"></label>
-      <label id="dirWrap" hidden>Dirección y referencia<input id="cartDir" maxlength="200" placeholder="Calle, número y una referencia" autocomplete="street-address"></label>
+      <div id="dirWrap" hidden class="dirbox">
+        <button type="button" class="geo" id="geoBtn">📍 Usar mi ubicación (obligatorio)</button>
+        <div class="geost" id="geoSt">Necesitamos tu ubicación para confirmar que estás en Quito.</div>
+        <label>Sector<input id="dSector" list="quitoSectores" maxlength="40" placeholder="Ej. La Carolina, Cumbayá, Quitumbe" autocomplete="address-level3"></label>
+        <label>Tipo de lugar<select id="dTipo"><option value="">Elige…</option><option>Casa</option><option>Departamento</option><option>Oficina</option></select></label>
+        <label>Calle principal<input id="dPrin" maxlength="60" placeholder="Ej. Av. Amazonas" autocomplete="address-line1"></label>
+        <label>Calle secundaria<input id="dSec" maxlength="60" placeholder="Ej. Naciones Unidas"></label>
+        <label>Número, piso o referencia (opcional)<input id="dRef" maxlength="70" placeholder="Ej. N36-12, edificio azul, piso 3"></label>
+        <input id="cartDir" type="hidden">
+        <datalist id="quitoSectores"><option>Centro Histórico</option><option>La Mariscal</option><option>La Floresta</option><option>La Carolina</option><option>Iñaquito</option><option>Bellavista</option><option>González Suárez</option><option>El Batán</option><option>Quito Tenis</option><option>El Bosque</option><option>La Concepción</option><option>Cotocollao</option><option>Carcelén</option><option>Ponceano</option><option>El Condado</option><option>San Carlos</option><option>Kennedy</option><option>El Inca</option><option>Monteserrín</option><option>Guápulo</option><option>La Vicentina</option><option>San Juan</option><option>América</option><option>La Magdalena</option><option>Chillogallo</option><option>Solanda</option><option>Quitumbe</option><option>La Ecuatoriana</option><option>Conocoto</option><option>Cumbayá</option><option>Tumbaco</option><option>Nayón</option><option>Pomasqui</option><option>Calderón</option></datalist>
+      </div>
       <label id="horaWrap" hidden>¿Para cuándo?<select id="cartHora"><option>Lo antes posible</option><option>En 30 min</option><option>En 1 hora</option></select></label>
     </form>
     <button class="wa" id="sendKitchen" type="button" style="border:0;cursor:pointer;font-size:1rem;background:var(--magenta)">Enviar pedido</button>
@@ -1244,11 +1260,27 @@ var MODE_LOCAL="Comer en el local",MODE_DOM="Entrega a domicilio";
 var STATUS={nuevo:"Recibido en cocina",preparando:"En preparación",listo:"¡Listo!",entregado:"Entregado",cancelado:"Cancelado"};
 var mesaSel=$("#cartMesa");
 TABLES.forEach(function(t){var o=el("option",null,tName(t));o.value=t.id;mesaSel.appendChild(o)});
-function tipoSel(){var m=$("#cartMode").value;return m===MODE_LOCAL?"mesa":m===MODE_DOM?"domicilio":"llevar"}
+function tipoSel(){return "domicilio"}
 function syncMode(){var t=tipoSel();$("#mesaWrap").hidden=t!=="mesa";$("#telWrap").hidden=t==="mesa";$("#dirWrap").hidden=t!=="domicilio";$("#horaWrap").hidden=t==="mesa";$("#sendKitchen").hidden=false;$("#cartWa").hidden=true;
   $("#cartNote").textContent=t==="mesa"?"Tu pedido llega directo a la cocina. Aquí ves cuando esté listo.":t==="domicilio"?"Tu pedido llega directo a la cocina. Te llamamos para confirmar el envío. Pagas al recibir.":"Tu pedido llega directo a la cocina. Pagas al retirar."}
 $("#cartMode").addEventListener("change",syncMode);syncMode();
-if(ME.nombre)$("#cartName").value=ME.nombre;if(ME.tel)$("#cartTel").value=ME.tel;if(ME.dir)$("#cartDir").value=ME.dir;
+if(ME.nombre)$("#cartName").value=ME.nombre;if(ME.tel)$("#cartTel").value=ME.tel;
+/* Dirección por partes, solo Quito, guardada para la próxima vez */
+var QUITO={s:-0.40,n:0.03,w:-78.60,e:-78.33};
+function enQuito(lat,lng){return lat>=QUITO.s&&lat<=QUITO.n&&lng>=QUITO.w&&lng<=QUITO.e}
+var GEO=ME.geo&&enQuito(ME.geo.lat,ME.geo.lng)?ME.geo:null;
+["dSector","dTipo","dPrin","dSec","dRef"].forEach(function(k){if(ME[k])$("#"+k).value=ME[k]});
+function geoMsg(t,ok){var x=$("#geoSt");x.textContent=t;x.className="geost"+(ok===true?" ok":ok===false?" no":"")}
+if(GEO)geoMsg("✓ Ubicación guardada dentro de Quito. Si cambiaste de lugar, tócala otra vez.",true);
+$("#geoBtn").addEventListener("click",function(){
+  if(!navigator.geolocation){geoMsg("Tu navegador no comparte ubicación. Escríbenos por WhatsApp para tu pedido.",false);return}
+  geoMsg("Buscando tu ubicación…");
+  navigator.geolocation.getCurrentPosition(function(p){var lat=p.coords.latitude,lng=p.coords.longitude;
+    if(!enQuito(lat,lng)){GEO=null;geoMsg("Estás fuera de Quito. Por ahora solo entregamos dentro de Quito.",false);return}
+    GEO={lat:Math.round(lat*1e5)/1e5,lng:Math.round(lng*1e5)/1e5};ME.geo=GEO;saveMe();geoMsg("✓ Ubicación confirmada dentro de Quito.",true)},
+  function(){GEO=null;geoMsg("No pudimos ver tu ubicación. Activa el permiso de ubicación y vuelve a tocar el botón.",false)},{enableHighAccuracy:true,timeout:15000,maximumAge:60000})});
+function armarDir(){var v=function(k){return $("#"+k).value.trim()};
+  return [v("dSector"),v("dTipo"),v("dPrin")+" y "+v("dSec"),v("dRef")].filter(Boolean).join(" · ")}
 function ks(t){var x=$("#kStatus");x.hidden=false;x.textContent=t}
 var MINE=lsGet("lt_orders",[]).filter(function(o){return o&&o.id&&Date.now()-o.at<12*3600e3});
 function saveMine(){lsSet("lt_orders",MINE)}
@@ -1271,12 +1303,19 @@ $("#sendKitchen").addEventListener("click",async function(){
   var t=tipoSel(),name=$("#cartName").value.trim(),tel=cleanTel($("#cartTel").value),dir=$("#cartDir").value.trim();
   if(t!=="mesa"&&!name){bad("#cartName","Pon tu nombre");return}
   if(t!=="mesa"&&!telOk(tel)){bad("#cartTel","Pon un teléfono para avisarte de tu pedido");return}
-  if(t==="domicilio"&&dir.length<6){bad("#cartDir","Pon la dirección de entrega");return}
-  ME.nombre=name||ME.nombre;if(t!=="mesa"){ME.tel=tel}if(t==="domicilio")ME.dir=dir;saveMe();
+  if(t==="domicilio"){
+    if(!GEO){bad("#geoBtn","Toca «Usar mi ubicación»: solo entregamos dentro de Quito");return}
+    if($("#dSector").value.trim().length<3){bad("#dSector","Escribe tu sector");return}
+    if(!$("#dTipo").value){bad("#dTipo","Elige si es casa, departamento u oficina");return}
+    if($("#dPrin").value.trim().length<3){bad("#dPrin","Escribe la calle principal");return}
+    if($("#dSec").value.trim().length<2){bad("#dSec","Escribe la calle secundaria");return}
+    dir=armarDir();$("#cartDir").value=dir;
+    ["dSector","dTipo","dPrin","dSec","dRef"].forEach(function(k){ME[k]=$("#"+k).value.trim()});ME.dir=dir}
+  ME.nombre=name||ME.nombre;if(t!=="mesa"){ME.tel=tel}saveMe();
   var tb=byId[mesaSel.value];
   var row={mesa:t==="mesa"?(tb?(tb.bar?"Barra":String(tb.n)):"?"):t==="llevar"?"LLEVAR":"DOMICILIO",nombre:(name||"Cliente").slice(0,40),
     items:cart.map(function(c){return{n:c.n,o:c.o||"",nt:"",q:c.q,p:c.p}}),total:Math.round(cart.reduce(function(s,c){return s+c.p*c.q},0)*100)/100,estado:"nuevo",
-    tipo:t,telefono:t==="mesa"?"":tel,direccion:t==="domicilio"?dir.slice(0,200):"",hora:t==="mesa"?"":$("#cartHora").value,origen:"web"};
+    tipo:t,telefono:t==="mesa"?"":tel,direccion:t==="domicilio"?(dir.slice(0,160)+(GEO?" · GPS "+GEO.lat+","+GEO.lng:"")):"",hora:t==="mesa"?"":$("#cartHora").value,origen:"web"};
   var btn=this;btn.disabled=true;btn.textContent="Enviando…";
   try{var id;
     if(SB){
@@ -1286,7 +1325,7 @@ $("#sendKitchen").addEventListener("click",async function(){
     }else{await new Promise(function(r){setTimeout(r,600)});id="prueba-"+Date.now()}
     MINE.unshift({id:id,demo:!SB,at:Date.now(),tipo:t,mesaN:tb?tName(tb):"",n:row.items.reduce(function(s,i){return s+(+i.q||0)},0),estado:"nuevo"});saveMine();
     if(t!=="mesa"){var lines=row.items.map(function(i){return "• "+i.q+" x "+i.n+(i.o?" ("+i.o+")":"")+" — "+money(i.p*i.q)});
-      avisarLocal("#kWa","¡Hola La Taquería! Hice un pedido en la página:\n"+lines.join("\n")+"\nTotal: "+money(row.total)+"\n"+(t==="domicilio"?"A domicilio: "+row.direccion:"Para retirar")+" · "+row.hora+"\nNombre: "+row.nombre+"\nTeléfono: "+tel)}
+      avisarLocal("#kWa","¡Hola La Taquería! Hice un pedido en la página:\n"+lines.join("\n")+"\nTotal: "+money(row.total)+"\n"+(t==="domicilio"?"A domicilio: "+dir+(GEO?"\nUbicación: https://maps.google.com/?q="+GEO.lat+","+GEO.lng:""):"Para retirar")+"\nCuándo: "+row.hora+"\nNombre: "+row.nombre+"\nTeléfono: "+tel)}
     else $("#kWa").hidden=true;
     cart=[];saveCart();renderMine();watchMine();
     ks(SB?(t==="mesa"?"¡Listo! Tu pedido llegó a la cocina.":"¡Listo! Tu pedido llegó a la cocina. Toca el botón verde para avisarnos por WhatsApp."):"Modo prueba: el pedido no se envió de verdad.");
@@ -1335,7 +1374,7 @@ function renderKitchen(){
   cols.forEach(function(c,i){$("#kN"+i).textContent=cnt[i];if(!cnt[i])c.appendChild(el("div","kempty",i===0?"Sin pedidos nuevos por ahora.":"Nada por aquí."))});
 }
 function applyHash(){var h=location.hash.slice(1);
-  if(/^mesa-\d+$/.test(h)){var n=+h.split("-")[1];var t=TABLES.find(function(x){return x.n===n});if(t){$("#cartMode").value=MODE_LOCAL;mesaSel.value=t.id;syncMode();toast("Estás en la "+tName(t)+". Pide desde la carta y llega directo a la cocina.")}}
+  if(/^mesa-\d+$/.test(h)){var n=+h.split("-")[1];var t=TABLES.find(function(x){return x.n===n});if(t){toast("Por ahora los pedidos por la página son solo a domicilio. En el local, pídele al mesero.")}}
   if(h==="cocina"){location.href="../cocina/";return}kmode(false);}
 window.addEventListener("hashchange",applyHash);applyHash();
 
