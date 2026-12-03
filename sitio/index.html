@@ -747,8 +747,9 @@ if(document.body)start();else document.addEventListener("DOMContentLoaded",start
             </div>
             <label>Nota (opcional)<input id="reqNote" maxlength="120" placeholder="Silla para bebé, sin picante…"></label>
             <button class="submit" id="reqSend" type="submit">Reservar esta mesa</button>
-            <div class="note">Te confirmamos por WhatsApp o con una llamada.</div>
+            <div class="note">Se guarda tu reserva y se abre WhatsApp con el mensaje listo para el local. Te confirmamos por ahí.</div>
             <div class="status" id="reqStatus" hidden></div>
+            <a class="wa" id="reqWa" href="#" target="_blank" rel="noopener" hidden>Avisar al local por WhatsApp</a>
           </form>
         </div>
       </aside>
@@ -871,6 +872,7 @@ if(document.body)start();else document.addEventListener("DOMContentLoaded",start
     <a class="wa" id="cartWa" href="#" target="_blank" rel="noopener" hidden>Enviar pedido por WhatsApp</a>
     <div class="note" id="cartNote">Se abre WhatsApp con tu pedido para el número del local. El local te confirma ahí.</div>
     <div class="status" id="kStatus" hidden></div>
+    <a class="wa" id="kWa" href="#" target="_blank" rel="noopener" hidden>Avisar al local por WhatsApp</a>
     <div class="myorders" id="myOrders"></div>
   </footer>
 </aside>
@@ -1180,7 +1182,9 @@ $("#revForm").addEventListener("submit",async function(e){
   }else{localRevs[current.id]=rec;lsSet("lt_reviews",localRevs);reviews[current.id]=[Object.assign({mine:true},rec)];refreshAll();toast("Reseña guardada en este navegador")}
   btn.disabled=false;
 });
-function updateReqWa(){var x=$("#reqStatus");if(x)x.hidden=true}
+function updateReqWa(){var x=$("#reqStatus");if(x)x.hidden=true;var y=$("#reqWa");if(y)y.hidden=true}
+/* Abre el WhatsApp del cliente con el mensaje listo para el local; si el navegador lo bloquea, queda el botón */
+function avisarLocal(btnSel,txt){var a=$(btnSel);a.href=wa(txt);a.hidden=false;try{window.open(a.href,"_blank","noopener")}catch(e){}}
 /* ---------- RESERVAS → SISTEMA ---------- */
 var CFG=window.PICO_CONFIG||{};
 var SB=(CFG.supabaseUrl&&CFG.supabaseAnonKey&&window.supabase)?window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey):null;
@@ -1208,7 +1212,8 @@ $("#reqForm").addEventListener("submit",async function(e){
     else await new Promise(function(r){setTimeout(r,600)});
     var fd=date;try{fd=new Date(date+"T12:00").toLocaleDateString("es-EC",{weekday:"long",day:"numeric",month:"long"})}catch(x){}
     st.hidden=false;st.classList.add("live");
-    st.textContent=(SB?"¡Listo, "+name+"! Recibimos tu reserva"+(current.any?"":" de la "+tName(current))+" para el "+fd+" a las "+row.hora+". Te confirmamos al "+tel+".":"Modo prueba: la reserva no se guardó de verdad.");
+    st.textContent=(SB?"¡Listo, "+name+"! Recibimos tu reserva"+(current.any?"":" de la "+tName(current))+" para el "+fd+" a las "+row.hora+". Toca el botón verde para avisarnos por WhatsApp.":"Modo prueba: la reserva no se guardó de verdad.");
+    avisarLocal("#reqWa","¡Hola La Taquería! Hice una reserva en la página:\nNombre: "+name+"\nTeléfono: "+tel+"\nMesa: "+tName(current)+"\nPersonas: "+row.personas+"\nFecha: "+fd+"\nHora: "+row.hora+"\nOcasión: "+row.ocasion+(row.nota?"\nNota: "+row.nota:""));
     $("#reqNote").value="";toast(SB?"Reserva enviada":"Modo prueba");
   }catch(err){st.hidden=false;st.classList.remove("live");st.textContent="No se pudo enviar la reserva. Revisa tu internet e intenta otra vez, o llámanos al 098 786 6094."}
   btn.disabled=false;btn.textContent="Reservar esta mesa";
@@ -1261,8 +1266,11 @@ $("#sendKitchen").addEventListener("click",async function(){
       if(r.error)throw r.error;id=r.data.id;
     }else{await new Promise(function(r){setTimeout(r,600)});id="prueba-"+Date.now()}
     MINE.unshift({id:id,demo:!SB,at:Date.now(),tipo:t,mesaN:tb?tName(tb):"",n:row.items.reduce(function(s,i){return s+(+i.q||0)},0),estado:"nuevo"});saveMine();
+    if(t!=="mesa"){var lines=row.items.map(function(i){return "• "+i.q+" x "+i.n+(i.o?" ("+i.o+")":"")+" — "+money(i.p*i.q)});
+      avisarLocal("#kWa","¡Hola La Taquería! Hice un pedido en la página:\n"+lines.join("\n")+"\nTotal: "+money(row.total)+"\n"+(t==="domicilio"?"A domicilio: "+row.direccion:"Para retirar")+" · "+row.hora+"\nNombre: "+row.nombre+"\nTeléfono: "+tel)}
+    else $("#kWa").hidden=true;
     cart=[];saveCart();renderMine();watchMine();
-    ks(SB?(t==="mesa"?"¡Listo! Tu pedido llegó a la cocina.":"¡Listo! Tu pedido llegó a la cocina. Te avisamos al "+tel+"."):"Modo prueba: el pedido no se envió de verdad.");
+    ks(SB?(t==="mesa"?"¡Listo! Tu pedido llegó a la cocina.":"¡Listo! Tu pedido llegó a la cocina. Toca el botón verde para avisarnos por WhatsApp."):"Modo prueba: el pedido no se envió de verdad.");
     toast(SB?"Pedido enviado":"Modo prueba");
   }catch(e){ks("No se pudo enviar tu pedido. Revisa tu internet e intenta otra vez, o llámanos al 098 786 6094.")}
   btn.disabled=false;btn.textContent="Enviar pedido";
