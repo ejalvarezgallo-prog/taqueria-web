@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sistema El Pico de Gallo</title>
+<meta name="theme-color" content="#2b1a10">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../img/logo.webp">
+<link rel="manifest" href="sistema.webmanifest">
+<link rel="apple-touch-icon" href="../img/app-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Work+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6efe3;--card:#fffaf0;--ink:#2b1a10;--soft:#7a6250;--line:#e6d7c0;--brown:#2b1a10;--yel:#ffc928;--grn:#0f5a2f;--ok:#2b9348;--red:#c8102e;--blue:#1f5fa8;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 "Work Sans",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;min-height:100vh}
+h1,h2,h3{font-family:"Alfa Slab One",Georgia,serif;font-weight:400;margin:0;line-height:1.15}
+h2{font-size:22px}h3{font-size:17px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+input,select,textarea{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:9px 11px;min-height:42px;width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--yel);border-color:var(--brown)}
+label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:14px}
+label small{font-weight:400;color:var(--soft)}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--soft);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.muted{color:var(--soft)}
+.btn{border:0;border-radius:10px;padding:9px 14px;min-height:42px;font-weight:700;background:var(--brown);color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.y{background:var(--yel);color:var(--brown)}
+.btn.g{background:var(--grn)}
+.btn.r{background:var(--red)}
+.btn.o{background:transparent;border:1.5px solid var(--line);color:var(--ink)}
+.btn.s{min-height:34px;padding:5px 10px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700;background:#efe3cf;white-space:nowrap}
+.pill.menu{background:#ffe7a1}.pill.app{background:#cfe5ff}.pill.local{background:#e3f1df}
+.pill.nuevo{background:#ffd5d5}.pill.preparando{background:#ffe7a1}.pill.listo{background:#c9efcf}.pill.entregado{background:#e8e0d4}.pill.cancelado{background:#555;color:#fff}
+.pill.bad{background:var(--red);color:#fff}
+
+/* ---------- barra ---------- */
+.top{background:var(--brown);color:#fff;padding:calc(8px + env(safe-area-inset-top,0px)) 16px 0;position:sticky;top:0;z-index:20}
+.top .r1{display:flex;align-items:center;gap:10px;min-height:46px}
+.top img{width:38px;height:38px}
+.top h1{font-size:20px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .caja{border:0;color:#fff;cursor:pointer;font-size:13px;font-weight:700;border-radius:999px;padding:4px 10px;background:#ffffff22;white-space:nowrap}
+.top .caja.on{background:var(--ok)}.top .caja.off{background:var(--red)}
+.top .who{font-size:13px;opacity:.8}
+.top .out{border:1.5px solid #ffffff55;background:transparent;color:#fff;border-radius:999px;padding:4px 12px;font-size:13px}
+nav.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin-top:6px}
+nav.tabs button{flex:none;border:0;background:transparent;color:#ffffffcc;padding:10px 14px;font-weight:700;border-radius:12px 12px 0 0}
+nav.tabs button[aria-current=true]{background:var(--bg);color:var(--ink)}
+nav.tabs .badge{background:var(--red);color:#fff;border-radius:999px;padding:0 7px;font-size:12px;margin-left:4px}
+main{padding:16px;max-width:1400px;margin:0 auto}
+.demo{background:var(--yel);border-radius:12px;padding:8px 12px;margin-bottom:12px;font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--brown);color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;z-index:60;max-width:calc(100% - 32px);box-shadow:0 6px 24px #0004}
+.msg.bad{background:var(--red)}
+
+/* ---------- comandas ---------- */
+.pos{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}
+.seg{display:none;background:#e9dcc6;border-radius:12px;padding:4px;margin-bottom:12px}
+.seg button{flex:1;border:0;background:transparent;border-radius:9px;padding:9px;font-weight:700}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px #0002}
+.cats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:8px}
+.cats button{flex:none;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-weight:600;font-size:14px}
+.cats button[aria-pressed=true]{background:var(--brown);color:#fff;border-color:var(--brown)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:6px 0 12px}
+.prod{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:10px;text-align:left;min-height:72px;display:flex;flex-direction:column;justify-content:space-between;gap:4px}
+.prod b{font-size:14px;line-height:1.2}
+.prod span{font-weight:700;color:var(--grn)}
+.prod:active{background:#fff3cf}
+.cart li{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--line)}
+.cart ul{list-style:none;margin:0;padding:0}
+.cart .q{display:flex;align-items:center;gap:4px}
+.cart .q button{width:34px;height:34px;border-radius:9px;border:1.5px solid var(--line);background:#fff;font-weight:700}
+.cart .q b{min-width:22px;text-align:center}
+.cart small{display:block;color:var(--soft)}
+.cart .nt{color:var(--red);font-weight:600}
+.tot{display:flex;justify-content:space-between;font-size:20px;font-weight:700;margin:10px 0}
+.tipo{display:flex;gap:6px}
+.tipo button{flex:1;white-space:nowrap;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:8px;font-weight:700}
+.tipo button[aria-pressed=true]{background:var(--brown);color:#fff;border-color:var(--brown)}
+.cola{display:flex;flex-direction:column;gap:10px}
+.tk{background:#fff;border:1px solid var(--line);border-left:6px solid var(--yel);border-radius:12px;padding:10px 12px}
+.tk.web{border-left-color:var(--blue)}
+.tk.fresh{animation:flash 1.2s 3}
+@keyframes flash{50%{box-shadow:0 0 0 4px var(--yel)}}
+.tk .h{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.tk .h .m{font:20px "Alfa Slab One",serif;margin-right:auto}
+.tk ul{margin:6px 0;padding-left:18px;font-size:14px}
+.tk .ft{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.tk .ft .t{font-size:18px;font-weight:700;margin-right:auto}
+details.hist summary{cursor:pointer;font-weight:700;padding:6px 0}
+
+/* ---------- tarjetas resumen ---------- */
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.kpi small{display:block;color:var(--soft);font-weight:600;font-size:13px}
+.kpi b{font-size:22px;font-variant-numeric:tabular-nums}
+.kpi.hl{background:var(--brown);color:#fff}.kpi.hl small{color:#ffffffaa}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px;align-items:start}
+.bar{display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0}
+.bar span:first-child{width:96px;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar i{display:block;height:16px;background:var(--yel);border-radius:4px;min-width:2px}
+.bar em{font-style:normal;font-variant-numeric:tabular-nums;white-space:nowrap}
+.low{background:#ffe1e1}
+.kpi.up b{color:var(--ok)}.kpi.down b{color:var(--red)}
+.kpi.hl.up b,.kpi.hl.down b{color:#fff}.kpi.hl.up{background:var(--grn)}.kpi.hl.down{background:var(--red)}
+.chk{flex-direction:row;align-items:center;gap:8px;font-weight:600}
+.chk input{width:auto;min-height:0}
+.off td{opacity:.55}
+.alert{background:#ffe1e1;border:1px solid #f3b3b3;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-weight:600}
+.scroll{overflow-x:auto}
+
+/* ---------- ventana ---------- */
+dialog{border:0;border-radius:18px;padding:0;width:min(560px,calc(100% - 24px));max-height:calc(100% - 24px);background:var(--card);color:var(--ink);box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#2b1a1099}
+dialog form,dialog .in{padding:18px;display:flex;flex-direction:column;gap:12px}
+dialog .x{position:absolute;right:10px;top:10px;border:0;background:#0000000d;border-radius:999px;width:34px;height:34px;font-size:18px}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opts button{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:8px 12px;font-weight:600}
+.opts button[aria-pressed=true]{background:var(--brown);color:#fff;border-color:var(--brown)}
+.big{font-size:30px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+.quick{display:flex;gap:6px;flex-wrap:wrap}
+.quick button{flex:1;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:8px;font-weight:700}
+.cambio{background:#e3f1df;border-radius:12px;padding:10px;text-align:center;font-size:18px;font-weight:700}
+.rec td{padding:4px}
+.rec input,.rec select{min-height:38px;padding:6px 8px}
+
+/* ---------- login ---------- */
+.login{max-width:380px;margin:12vh auto;padding:0 16px}
+.login .card{display:flex;flex-direction:column;gap:12px}
+.login img{width:72px;margin:0 auto}
+.login h1{text-align:center;font-size:24px}
+.err{color:var(--red);font-weight:600;min-height:1em}
+
+/* ---------- ticket impreso ---------- */
+#ticket{display:none}
+@media print{
+  @page{margin:4mm}
+  body{background:#fff}
+  body>*:not(#ticket){display:none!important}
+  #ticket{display:block;width:72mm;font:12px/1.35 "Courier New",monospace;color:#000}
+  #ticket h4{font:bold 15px "Courier New",monospace;text-align:center;margin:0 0 4px}
+  #ticket .c{text-align:center}
+  #ticket table{width:100%}#ticket td{border:0;padding:1px 0}
+  #ticket hr{border:0;border-top:1px dashed #000;margin:5px 0}
+}
+
+@media (max-width:860px){
+  .pos{grid-template-columns:1fr}
+  .seg{display:flex}
+  .pos>[data-pane]:not(.on){display:none}
+  main{padding:12px}
+  .top .who{display:none}
+}
+</style>
+</head>
+<body>
+
+<div class="login" id="login" hidden>
+  <form class="card" id="lform">
+    <img src="../img/logo.webp" alt="">
+    <h1>Sistema El Pico de Gallo</h1>
+    <label>Correo<input id="em" type="email" autocomplete="username" required></label>
+    <label>Contraseña<input id="pw" type="password" autocomplete="current-password" required></label>
+    <div class="err" id="lerr"></div>
+    <button class="btn y" id="lbtn">Entrar</button>
+    <p class="muted" style="margin:0;font-size:13px;text-align:center">Es el mismo usuario de la pantalla de cocina.</p>
+  </form>
+</div>
+
+<div class="login" id="aviso" hidden><div class="card"><img src="../img/logo.webp" alt=""><h2 id="avt"></h2><p id="avp"></p><button class="btn o" id="avsal">Salir</button></div></div>
+
+<div id="app" hidden>
+  <header class="top">
+    <div class="r1">
+      <img src="../img/logo.webp" alt="">
+      <h1>El Pico de Gallo</h1>
+      <button class="caja" id="cajaPill" type="button">Caja…</button>
+      <span class="who" id="who"></span>
+      <button class="out" id="salir">Salir</button>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="comandas" aria-current="true">Comandas<span class="badge" id="nPend" hidden></span></button>
+      <button data-tab="caja">Caja</button>
+      <button data-tab="inventario">Inventario<span class="badge" id="nLow" hidden></span></button>
+      <button data-tab="gastos" data-admin>Gastos</button>
+      <button data-tab="personal" data-admin>Personal</button>
+      <button data-tab="menu" data-admin>Menú y recetas</button>
+      <button data-tab="reportes" data-admin>Reportes</button>
+    </nav>
+  </header>
+  <main>
+    <div class="demo" id="demoBar" hidden>
+      Modo prueba: nada de esto es real ni toca tu base.
+      <button class="btn s" id="dWeb">Simular pedido de la web</button>
+      <a class="btn s y" href="../cocina/?demo" target="_blank" rel="noopener" style="text-decoration:none;border:1.5px solid var(--brown)">Abrir la cocina de prueba</a>
+      <button class="btn s o" id="dReset">Empezar de cero</button>
+    </div>
+
+    <!-- COMANDAS -->
+    <section id="v-comandas">
+      <div class="seg" id="seg"><button data-pane="nueva" aria-pressed="true">Nueva comanda</button><button data-pane="cola" aria-pressed="false">Por cobrar <span id="nPend2"></span></button></div>
+      <div class="pos">
+        <div data-pane="nueva" class="on">
+          <div class="card">
+            <div class="row" style="margin-bottom:8px"><h2 class="grow">Nueva comanda</h2><input id="buscar" placeholder="Buscar plato…" style="max-width:220px"></div>
+            <div class="cats" id="cats"></div>
+            <div id="prods"></div>
+          </div>
+          <div class="card cart" style="margin-top:14px">
+            <div class="tipo" id="tipo"><button data-t="mesa" aria-pressed="true">Mesa</button><button data-t="llevar" aria-pressed="false">Para llevar</button><button data-t="domicilio" aria-pressed="false">Domicilio</button></div>
+            <div class="row" style="margin-top:8px">
+              <label class="grow" id="mesaL">Mesa<input id="mesa" inputmode="numeric" maxlength="3" placeholder="Número"></label>
+              <label class="grow">Nombre <small id="nomOpc">(opcional)</small><input id="nombre" maxlength="40"></label>
+              <label class="grow" id="telL" hidden>Teléfono<input id="tel" inputmode="tel" maxlength="20" placeholder="09…"></label>
+            </div>
+            <div class="row" id="dirR" hidden style="margin-top:8px">
+              <label class="grow">Dirección<input id="dir" maxlength="200" placeholder="Calle, número y referencia"></label>
+              <label style="width:150px">Hora<input id="hor" maxlength="20" placeholder="Lo antes posible"></label>
+            </div>
+            <ul id="cart"></ul>
+            <p class="muted" id="cartVacio">Toca los platos para agregarlos.</p>
+            <div class="tot"><span>Total</span><span id="cartTot">$0,00</span></div>
+            <div class="row">
+              <button class="btn o" id="limpiar">Borrar</button>
+              <button class="btn grow" id="enviar">Enviar a cocina</button>
+              <button class="btn g grow" id="enviarCobrar">Enviar y cobrar</button>
+            </div>
+          </div>
+        </div>
+        <div data-pane="cola">
+          <div class="card">
+            <div class="row" style="margin-bottom:10px"><h2 class="grow">Por cobrar</h2><span class="muted" id="colaSum"></span></div>
+            <div class="cola" id="cola"></div>
+            <details class="hist" id="histD"><summary>Cobradas hoy (<span id="nHoy">0</span>)</summary><div class="cola" id="hoyL"></div></details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CAJA -->
+    <section id="v-caja" hidden></section>
+    <!-- INVENTARIO -->
+    <section id="v-inventario" hidden></section>
+    <!-- GASTOS -->
+    <section id="v-gastos" hidden></section>
+    <!-- PERSONAL -->
+    <section id="v-personal" hidden></section>
+    <!-- MENÚ -->
+    <section id="v-menu" hidden></section>
+    <!-- REPORTES -->
+    <section id="v-reportes" hidden></section>
+  </main>
+</div>
+
+<dialog id="dlg"><button class="x" type="button" aria-label="Cerrar" onclick="this.closest('dialog').close()">×</button><div id="dlgIn"></div></dialog>
+<div class="msg" id="msg" hidden></div>
+<div id="ticket"></div>
+
+<script src="../cocina/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="datos.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

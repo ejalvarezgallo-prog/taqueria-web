@@ -112,7 +112,7 @@ const ACT=["nuevo","preparando","listo"];
 const NEXT={nuevo:["preparando","Empezar a preparar"],preparando:["listo","Marcar listo"],listo:["entregado","Entregado en mesa"]};
 const PREV={preparando:"nuevo",listo:"preparando"};
 const cfg=window.PICO_CONFIG||{};
-const live=!!(cfg.supabaseUrl&&cfg.supabaseAnonKey&&window.supabase);
+const live=!!(cfg.supabaseUrl&&cfg.supabaseAnonKey&&window.supabase)&&!/[?&]demo\b/.test(location.search);
 const sb=live?window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey):null;
 let tickets=[],fresh=new Set(),sound=false,actx=null,chan=null,poll=null;
 
@@ -163,6 +163,7 @@ function subscribe(){
   clearInterval(poll);poll=setInterval(load,20000); // respaldo por si se cae el aviso en vivo
 }
 async function setEstado(id,to){
+  if(!sb&&sis()){const S=sis(),v=S.ventas.find(x=>x.id===id);if(v){v.estado=to;try{localStorage.setItem(SKEY,JSON.stringify(S))}catch(e){}}merge(deSis());return}
   if(!sb){const t=tickets.find(x=>x.id===id);if(t){t.estado=to;tickets=tickets.filter(x=>x.estado!=="entregado"||x===t);draw();saveDemo()}return}
   const {error}=await sb.from("pedidos").update({estado:to,["t_"+to]:to==="nuevo"?undefined:new Date().toISOString()}).eq("id",id);
   if(error)status("No se pudo guardar el cambio. Intenta otra vez.","bad");else load();
@@ -193,8 +194,20 @@ function addFake(){
   const row={id:"demo-"+Date.now(),tipo,mesa:tipo==="mesa"?String(1+Math.floor(Math.random()*12)):tipo.toUpperCase(),nombre:tipo==="mesa"?"":["Andrea","Luis","Majo","Carlos"][Math.floor(Math.random()*4)],telefono:tipo==="mesa"?"":"0991234567",hora:tipo==="mesa"?"":"Lo antes posible",direccion:tipo==="domicilio"?"Av. 6 de Diciembre y Whymper, edificio azul":"",items,estado:"nuevo",creado:new Date().toISOString()};
   merge([...tickets,row]);saveDemo();
 }
+// Si el sistema (/sistema/?demo) está en modo prueba en este navegador, la cocina usa sus comandas.
+const SKEY="pico-sistema-demo";
+function sis(){try{const S=JSON.parse(localStorage.getItem(SKEY)||"null");return S&&Array.isArray(S.ventas)?S:null}catch(e){return null}}
+function deSis(){const S=sis();return S?S.ventas.filter(v=>!v.anulada&&ACT.includes(v.estado)).map(v=>({id:v.id,tipo:v.tipo,mesa:v.mesa,nombre:v.nombre,items:v.items,estado:v.estado,creado:v.creado})):[]}
 function startDemo(){
   $("#kds").hidden=false;$("#demo").hidden=false;status("Modo prueba");
+  let puente=false;
+  const conectar=()=>{if(puente||!sis())return false;puente=true;$("#demo").firstChild.textContent="Modo prueba: aquí llegan las comandas del sistema de prueba.";$("#fake").hidden=true;first=true;merge(deSis());return true};
+  let ult="";
+  const revisar=()=>{let r="";try{r=localStorage.getItem(SKEY)||""}catch(e){}if(r===ult)return;ult=r;if(puente||conectar())merge(deSis())};
+  addEventListener("storage",e=>{if(e.key===SKEY)revisar()});
+  setInterval(revisar,1500); // respaldo por si el navegador no avisa entre pestañas
+  addEventListener("focus",revisar);
+  if(conectar())return;
   let saved=[];try{saved=JSON.parse(localStorage.getItem("pico-cocina-demo")||"[]")}catch(e){}
   first=true;merge(Array.isArray(saved)?saved.filter(x=>x&&ACT.includes(x.estado)):[]);
 }
