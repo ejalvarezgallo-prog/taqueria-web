@@ -431,15 +431,19 @@ create index if not exists gastos_empleado_idx on public.gastos (empleado_id);
 create index if not exists gastos_caja_idx on public.gastos (caja_id);
 
 -- Para el cierre de caja: los gastos pagados con efectivo de la caja (sin mostrar sueldos a detalle a los cajeros).
+-- El dueño ve cada gasto; un cajero solo ve UNA línea con el total que el dueño sacó de la caja
+-- (lo necesita para cuadrar el efectivo), sin montos de sueldos por persona.
 create or replace function public.gastos_caja(cid bigint) returns table (id bigint, creado timestamptz, monto numeric, concepto text, usuario text)
 language sql stable security definer set search_path = public as $$
-  select g.id, g.creado, g.monto,
-         case when g.categoria = 'Sueldos y personal' and not public.es_admin() then 'Pago al personal'
-              else g.categoria || case when g.concepto <> '' then ' · ' || g.concepto else '' end end,
-         g.usuario
+  select g.id, g.creado, g.monto, g.categoria || case when g.concepto <> '' then ' · ' || g.concepto else '' end, g.usuario
     from public.gastos g
-   where g.caja_id = cid and public.es_personal()
-   order by g.creado;
+   where g.caja_id = cid and public.es_admin()
+  union all
+  select 0, max(g.creado), sum(g.monto), 'Retiros del dueño', ''
+    from public.gastos g
+   where g.caja_id = cid and public.es_personal() and not public.es_admin()
+  having count(*) > 0
+  order by 2;
 $$;
 revoke all on function public.gastos_caja(bigint) from public, anon;
 grant execute on function public.gastos_caja(bigint) to authenticated;
