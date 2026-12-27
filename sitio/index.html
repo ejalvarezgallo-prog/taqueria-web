@@ -170,6 +170,8 @@ form.f{display:grid;gap:10px;margin-top:10px}
 .dish .top i{flex:1;min-width:10px;border-bottom:3px dotted currentColor;opacity:.45}
 .dish h4{margin:0;font-family:var(--f-display);font-weight:400;font-size:1.32rem;line-height:1.12;text-wrap:balance}
 .price{font-family:var(--f-display);font-size:1.32rem;white-space:nowrap}
+.dish .top s{opacity:.7;font-weight:500}
+.mier{display:inline-block;margin:16px 0 0;background:var(--morado);color:var(--papel);padding:8px 14px;border-radius:6px;font-weight:700}
 .dish p{margin:6px 0 0;font-style:italic;line-height:1.35;max-width:46ch}
 .dish .foto{flex:none;width:clamp(116px,15vw,200px);height:auto;max-height:200px;object-fit:contain;filter:drop-shadow(0 8px 8px rgba(44,19,11,.35))}
 /* fotos cortadas en un borde: van dentro de un nicho como los de la pared del local */
@@ -613,7 +615,7 @@ var D={
 "Ver reseñas en Google":"See reviews on Google","Escribe una reseña en Google":"Write a Google review","Tu opinión cuenta":"Your opinion matters",
 "Las reseñas de cada mesa en el recorrido 3D son de esta web; las de Google viven en Google Maps.":"The per-table reviews in the 3D tour belong to this site; Google reviews live on Google Maps.",
 "¿Comiste rico? Déjanos 5 estrellas y una foto de tu plato.":"Ate well? Leave us 5 stars and a photo of your dish.",
-"Idioma":"Language","Cuatro tacos servidos con cebolla, cilantro y limón":"Four tacos served with onion, cilantro and lime",
+"Idioma":"Language","Hoy es miércoles: cada taco a $1,25":"It's Wednesday: every taco $1.25","Cuatro tacos servidos con cebolla, cilantro y limón":"Four tacos served with onion, cilantro and lime",
 "Toca el piso para caminar y arrastra para mirar. Toca una mesa para reservarla o leer sus reseñas.":"Tap the floor to walk and drag to look around. Tap a table to book it or read its reviews.",
 "Precios en dólares. Entregamos a domicilio dentro de Quito.":"Prices in US dollars. We deliver within Quito.","Haz tu pedido":"Order now",
 "¿Qué tal te fue?":"How was it?","Cuéntalo en Google con una foto de tu plato. Cada reseña nos ayuda.":"Tell us on Google with a photo of your dish. Every review helps us.",
@@ -968,6 +970,11 @@ var MENU=[
   {n:"Guacamole",p:1.00},{n:"Frijol refrito",p:1.00},{n:"Jalapeños encurtidos",p:1.00},{n:"Orden de 3 tortillas",p:1.00}
  ]}
 ];
+/* Miércoles: cada taco a $1,25 todo el día, según el día en Quito (UTC-5). El precio cambia solo. */
+function esMiercoles(){return new Date(Date.now()-5*36e5).getUTCDay()===3}
+var PLATOS={};
+MENU.forEach(function(c){c.items.forEach(function(it){PLATOS[it.n]=it;var n={"Orden de 3 tacos":3,"Orden de 5 tacos":5}[it.n],normal=it.p;if(!n)return;
+  Object.defineProperty(it,"p",{get:function(){return esMiercoles()?n*1.25:normal}});Object.defineProperty(it,"antes",{get:function(){return esMiercoles()?normal:0}})})});
 /* fotos de la carta impresa */
 var FOTOS={"Molcajete de guacamole con chicharrón":"guacamole","Sopa Azteca":"sopa-azteca","Orden de 3 tacos":"tacos-orden","Tacos de picaña":"tacos-picana","Tacos de birria":"birria","Tostadas":"tostadas","Quesadilla":"quesadilla","Pozole rojo":"pozole","Chilaquiles":"chilaquiles","Burrito (500 g)":"burrito","Alambre":"alambre","Bandeja completa":"tacos-plato"},EN_NICHO=["tacos-picana","tostadas","quesadilla","alambre"];
 /* vitroleros de aguas frescas, dibujados con los colores de la carta */
@@ -1000,10 +1007,11 @@ function renderMenu(){
     var s=el("div","cat"+(FRANJA_VERDE.indexOf(c.id)>=0?" v":"")+" c-"+c.id),w=el("div","wrap");s.appendChild(w);w.appendChild(el("h3",null,c.name));
     if(c.flavors||c.sub)w.appendChild(el("p","sub",c.flavors?SABORES.join(", "):c.sub));
     if(c.id==="chelas"){var vaso=el("img","vaso");vaso.src="fotos/michelada.webp";vaso.alt="Michelada con el borde escarchado y limón";vaso.width=349;vaso.height=660;vaso.loading="lazy";w.appendChild(vaso)}
+    if(c.id==="tacos"&&esMiercoles())w.appendChild(el("p","mier","Hoy es miércoles: cada taco a $1,25"));
     var g=el("div","lista"+(corta?" corta":""));
     items.forEach(function(it){
       var d=el("article","dish"),info=el("div");d.id="dish-"+norm(it.n).replace(/[^a-z0-9]+/g,"-");
-      var t=el("div","top");t.appendChild(el("h4",null,it.c||it.n));t.appendChild(el("i"));t.appendChild(el("span","price",money(it.p)));info.appendChild(t);
+      var t=el("div","top");t.appendChild(el("h4",null,it.c||it.n));t.appendChild(el("i"));if(it.antes)t.appendChild(el("s",null,money(it.antes)));t.appendChild(el("span","price",money(it.p)));info.appendChild(t);
       if(it.d)info.appendChild(el("p",null,it.d));
       var a=el("div","act"),sel=null;
       if(it.opt){sel=el("select");sel.setAttribute("aria-label",it.optLabel+" para "+it.n);it.opt.forEach(function(o){var op=el("option",null,o);sel.appendChild(op)});a.appendChild(sel)}
@@ -1040,8 +1048,11 @@ function addToCart(it,opt){
   if(f)f.q++;else cart.push({k:key,n:it.n,o:opt,p:it.p,q:1});
   saveCart();toast(it.n+(opt?" ("+opt+")":"")+" agregado");
 }
+function preciosAlDia(){cart.forEach(function(c){if(PLATOS[c.n])c.p=PLATOS[c.n].p})}
+var eraMiercoles=esMiercoles();setInterval(function(){if(eraMiercoles!==esMiercoles()){eraMiercoles=esMiercoles();renderMenu();renderCart()}},60000);
 function saveCart(){lsSet("lt_cart",cart);renderCart()}
 function renderCart(){
+  preciosAlDia();
   var box=$("#cartItems");box.textContent="";var tot=0,cnt=0;
   if(!cart.length)box.appendChild(el("div","empty","Tu pedido está vacío. Agrega platos desde la carta."));
   cart.forEach(function(c,i){
@@ -1275,6 +1286,7 @@ function watchMine(){if(!SB)return;
 renderMine();watchMine();setInterval(watchMine,60000);
 $("#sendKitchen").addEventListener("click",async function(){
   if(!cart.length){toast("Agrega platos desde la carta primero");return}
+  renderCart();
   var t=tipoSel(),name=$("#cartName").value.trim(),tel=cleanTel($("#cartTel").value),dir=$("#cartDir").value.trim();
   if(t!=="mesa"&&!name){bad("#cartName","Pon tu nombre");return}
   if(t!=="mesa"&&!telOk(tel)){bad("#cartTel","Pon un teléfono para avisarte de tu pedido");return}
