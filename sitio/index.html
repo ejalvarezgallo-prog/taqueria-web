@@ -138,8 +138,8 @@ form.f{display:grid;gap:10px;margin-top:10px}
 .legend i{font-style:normal}.legend .stars{color:var(--maiz)}
 .legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:14px;font-size:1rem}
 
-/* CARTA: una sección a la vez; las fotos van en nichos como los de la pared del local */
-#carta{padding-bottom:clamp(40px,6vw,80px)}
+/* CARTA: secciones a la izquierda, platos a la derecha */
+#carta{padding-bottom:0}
 #carta h2,.cat h3{color:var(--verde)}
 #carta .sechead{margin-bottom:20px}
 .menutools{display:flex;gap:10px;flex-wrap:wrap}
@@ -147,109 +147,136 @@ form.f{display:grid;gap:10px;margin-top:10px}
 .search::placeholder{color:var(--suave);opacity:1}
 .antojo{background:none;border:2px solid var(--tinta);font-weight:700;border-radius:6px;padding:10px 16px;cursor:pointer}
 .antojo:hover{background:rgba(44,19,11,.08)}
-.tabsm{position:sticky;top:calc(73px + env(safe-area-inset-top,0px));z-index:20;background:var(--maiz);margin-top:18px}
-.chips{display:flex;gap:clamp(20px,3.4vw,44px)}
-.chips button{background:none;border:0;border-bottom:5px solid transparent;padding:12px 0 9px;font-family:var(--f-display);font-size:clamp(1.15rem,1.9vw,1.5rem);line-height:1.1;cursor:pointer;white-space:nowrap}
-.chips button:hover{color:var(--chile)}
-.chips button.on{color:var(--chile);border-color:var(--chile)}
-.cat{padding-block:clamp(32px,4.4vw,58px)}
-.cat.verde{background:var(--verde);color:var(--papel)}.cat.rojo{background:var(--chile);color:var(--papel)}
-.cat.rojo+.cat.rojo,.cat.maiz+.cat.maiz{padding-top:0}
-.cat h3{font-size:clamp(1.8rem,3.6vw,2.8rem)}
-.cat .sub{margin:6px 0 0;font-size:1.1rem}
-.mier{display:inline-block;margin:16px 0 0;background:var(--maiz);color:var(--tinta);padding:8px 14px;border-radius:6px;font-weight:700}
-.cuerpo{margin-top:28px;display:grid;gap:36px clamp(32px,5vw,72px)}
-.platos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:36px clamp(16px,2.6vw,36px)}
-.n1 .platos{grid-template-columns:minmax(0,1fr)}
-.n3 .platos{grid-template-columns:repeat(3,minmax(0,1fr))}
-.n2 .platos{grid-template-columns:repeat(2,minmax(0,1fr))}
-@media (min-width:1000px){.n2:not(.solo){grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}}
-.dish h4{margin:0;font-family:var(--f-display);font-weight:400;font-size:1.35rem;line-height:1.12;text-wrap:balance}
-.dish p{margin:6px 0 0;line-height:1.38;max-width:46ch;color:var(--suave)}
-html:not(.lang-en) .dish p.en,html.lang-en .dish p.en{display:none}
+.cartag{--alto:calc(73px + env(safe-area-inset-top,0px));display:grid;grid-template-columns:clamp(210px,19vw,290px) minmax(0,1fr);margin-top:clamp(24px,3vw,40px)}
+.lado{background:var(--verde)}
+.secs{position:sticky;top:var(--alto);max-height:calc(100vh - var(--alto));max-height:calc(100dvh - var(--alto));overflow-y:auto;scrollbar-width:none;padding-block:18px;display:flex;flex-direction:column}
+.secs::-webkit-scrollbar{display:none}
+.secs button{flex:none;position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;background:none;border:0;color:var(--papel);font-family:var(--f-display);font-size:1.28rem;line-height:1.1;text-align:left;padding:15px 16px 15px clamp(20px,2vw,32px);cursor:pointer}
+.secs button:hover{background:rgba(255,248,230,.12)}
+.secs button.on{background:var(--maiz);color:var(--tinta)}
+.secs button.on::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:var(--chile)}
+.secs button:focus-visible{outline-color:var(--papel);outline-offset:-4px}
+.secs small{font-family:var(--f-body);font-size:.95rem;font-weight:700;background:var(--chile);color:var(--papel);border-radius:4px;padding:3px 7px}
+#menu{padding:clamp(20px,2.6vw,36px) clamp(16px,3vw,48px) clamp(48px,6vw,90px);max-width:1320px;min-width:0}
+.cat{scroll-margin-top:0}
+.cat+.cat{margin-top:clamp(40px,4.6vw,64px)}
+.cat h3{font-size:clamp(1.7rem,3vw,2.5rem)}
+.cat .sub{margin:4px 0 0;font-size:1.1rem}
+.mier{display:inline-block;margin:12px 0 0;background:var(--chile);color:var(--papel);padding:7px 13px;border-radius:6px;font-weight:700}
+.platos{margin-top:20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.platos+.platos{margin-top:18px}
+.dish{position:relative;display:flex;border-radius:10px;overflow:hidden;background:var(--papel);min-width:0}
+.dish .info{flex:1;min-width:0;display:flex;flex-direction:column;padding:18px 18px 16px}
+.dish h4{margin:0;font-family:var(--f-display);font-weight:400;font-size:1.3rem;line-height:1.12;text-wrap:balance}
+.dish .ver{all:unset;cursor:pointer}
+.dish .ver::after{content:"";position:absolute;inset:0;border-radius:10px}
+.dish .ver:focus-visible::after{outline:3px solid var(--tinta);outline-offset:-5px}
+.dish p{margin:7px 0 0;line-height:1.35;color:var(--suave);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.dish .pie{margin-top:auto;padding-top:14px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .precio{white-space:nowrap}
-.price{font-family:var(--f-display);font-size:1.35rem;color:var(--chile)}
+.price{font-family:var(--f-display);font-size:1.45rem;color:var(--chile)}
 .precio s{margin-left:8px;color:var(--suave)}
-.dish .act{display:flex;gap:8px;align-items:center}
-.dish select{min-width:0;flex:0 1 170px;background:var(--papel);color:var(--tinta);border:2px solid var(--tinta);border-radius:6px;padding:7px 8px}
-.dish .add{background:var(--chile);color:#fff;border:0;border-radius:6px;padding:9px 16px;font-weight:700;cursor:pointer;white-space:nowrap}
+.dish .add{position:relative;z-index:1;flex:none;width:46px;height:46px;border-radius:50%;border:0;background:var(--chile);cursor:pointer;transition:transform .15s}
+.dish .add::before,.dish .add::after{content:"";position:absolute;left:50%;top:50%;width:18px;height:4px;margin:-2px 0 0 -9px;border-radius:2px;background:var(--papel)}
+.dish .add::after{transform:rotate(90deg)}
 .dish .add:hover{background:#941a12}
-.dish.flash{animation:flash 1.8s ease}
-@keyframes flash{0%,100%{box-shadow:none}20%,70%{box-shadow:0 0 0 10px rgba(250,185,37,.4);background:rgba(250,185,37,.4)}}
-/* sobre verde y rojo: letra clara, precios y botones en maíz */
-.verde h3,.rojo h3,.verde .price,.rojo .price{color:var(--maiz)}
-.verde .dish p,.rojo .dish p,.verde .precio s,.rojo .precio s{color:var(--papel)}
-.verde .add,.rojo .add{background:var(--maiz);color:var(--tinta)}
-.verde .add:hover,.rojo .add:hover{background:#ffcb52}
-.verde select,.rojo select{border-color:transparent}
-.verde .lista .dish,.rojo .lista .dish{border-color:rgba(255,248,230,.32)}
-.verde :focus-visible,.rojo :focus-visible{outline-color:var(--maiz)}
-/* plato con foto */
-.con{display:flex;flex-direction:column;border-radius:6px}
-.con .info{flex:1}
-.con .precio{margin:8px 0 12px}
-.nicho{position:relative;height:clamp(200px,23vw,290px);border:9px solid var(--maiz);border-radius:999px 999px 0 0;background:var(--chile);margin-bottom:18px}
-.rojo .nicho{background:#1d7437}
-.nicho img{position:absolute;left:50%;bottom:7%;width:96%;height:78%;object-fit:contain;object-position:50% 100%;transform:translateX(-50%);filter:drop-shadow(0 12px 9px rgba(20,8,30,.4))}
-.nicho.llena{overflow:hidden}
-.nicho.llena img{inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 60%;transform:none;filter:none}
-.n1 .con{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:1fr auto auto 1fr;column-gap:clamp(20px,5vw,64px)}
-.n1 .nicho{grid-row:1/-1;margin:0;height:clamp(200px,30vw,340px)}
-.n1 .con .info{align-self:end}.n1 .con h4{font-size:clamp(1.35rem,2.6vw,2rem)}
-/* plato sin foto */
-.lista{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(32px,5vw,72px);align-content:start}
-@media (min-width:1000px){.n2 .lista{grid-template-columns:minmax(0,1fr)}}
-.lista .dish{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 20px;align-items:center;padding-block:16px;border-top:2px solid var(--linea)}
-.lista .info{grid-row:1/3}
-.lista .precio{text-align:right}
-.lista .act{justify-content:flex-end}
-@media (max-width:700px){.lista{grid-template-columns:minmax(0,1fr)}.tabsm .wrap{padding-right:0}.chips{overflow-x:auto;scrollbar-width:none;padding-right:20px}.chips button{flex:none}
-  .platos,.n3 .platos{grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 16px}
-  .n3 .platos .con:first-child{grid-column:1/-1}
-  .n3 .platos .con:first-child .nicho{height:230px}
-  .nicho{height:170px;border-width:7px}
-  .con h4{font-size:1.2rem}.con p{font-size:1rem}
-  .con .act{flex-direction:column;align-items:stretch}.con select{flex:none}
-  .n3 .platos .con:first-child .act{flex-direction:row}.n3 .platos .con:first-child select{flex:1}
-  .n1 .con{display:flex}.n1 .nicho{height:230px;margin-bottom:18px}
-}
-.lista .dish:has(select){grid-template-columns:minmax(0,1fr) auto}
-.lista .dish:has(select) .info{grid-row:1}
-.lista .dish:has(select) .precio{align-self:start}
-.lista .dish:has(select) .act{grid-column:1/-1;justify-content:flex-start}
-.sigue{margin-top:clamp(36px,5vw,60px)}
-.sigue span{font-weight:500;margin-right:.35em}
-.sigue b{color:var(--chile)}
-/* chelas y micheladas: el vaso real, parado sobre el borde de la franja */
-.cat.c-chelas{padding-bottom:0}
-.c-chelas .wrap{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:clamp(36px,7vw,100px);grid-template-rows:auto auto 1fr}
-.c-chelas h3,.c-chelas .sub,.c-chelas .cuerpo{grid-column:2}
-.c-chelas .cuerpo{margin:18px 0 clamp(24px,3.4vw,44px);align-content:start}
-.c-chelas .vaso{grid-column:1;grid-row:1/4;align-self:end;height:clamp(400px,42vw,540px);width:auto;display:block}
-.c-chelas .lista,.c-extras .lista,.c-bebidas .lista{gap:0 clamp(32px,5vw,72px)}
-.c-chelas .lista{grid-template-columns:minmax(0,1fr)}
-.lista .dish:not(:has(p)):not(:has(select)){display:flex;gap:20px;padding-block:12px}
-.lista .dish:not(:has(p)):not(:has(select)) .info{flex:1;min-width:0}
-.c-chelas h4,.c-chelas .price{font-size:clamp(1.35rem,2.1vw,1.7rem)}
-/* aguas frescas: vitroleros sobre una repisa */
-.c-aguas .lista{display:flex;flex-wrap:wrap;justify-content:center;align-items:stretch;gap:28px 0}
-.c-aguas .lista .dish.agua{flex:0 0 20%;display:flex;flex-direction:column;align-items:center;gap:0;padding:0;border:0;text-align:center}
-.c-aguas .lista .dish.agua .info{flex:none}
-.c-aguas .jarra{width:100%;border-bottom:12px solid #7a4522;box-shadow:0 5px 0 #532b12;display:flex;justify-content:center;margin-bottom:20px}
-.c-aguas .jarra svg{display:block;width:min(74%,172px);height:auto;margin-bottom:-2px}
-.c-aguas .info,.c-aguas .precio{padding-inline:4px}
-.c-aguas .act{margin-top:auto;padding-top:10px}
+.dish .add:active{transform:scale(.9)}
+.dish .add b{position:absolute;top:-5px;right:-5px;min-width:23px;height:23px;padding:0 5px;border-radius:12px;background:var(--tinta);color:var(--papel);font-size:.95rem;line-height:23px;text-align:center}
+.dish .add b:empty{display:none}
+/* plato con foto: tarjeta verde o roja */
+.con{color:var(--papel);min-height:216px;transition:transform .2s}
+.verde .con,.verde.fx{background:var(--verde)}.rojo .con,.rojo.fx{background:var(--chile)}
+@media (hover:hover){.con:hover{transform:translateY(-3px)}}
+.con p,.con .precio s{color:var(--papel)}
+.con .price{color:var(--maiz)}
+.con .add{background:var(--maiz)}.con .add::before,.con .add::after{background:var(--tinta)}
+.con .add:hover{background:#ffcb52}
+.con .ver:focus-visible::after{outline-color:var(--maiz)}
+.foto{position:relative;overflow:hidden;isolation:isolate}
+.verde .foto,.foto.verde{background:#0f4a20}.rojo .foto,.foto.rojo{background:#8c170f}
+.foto::before{content:"";position:absolute;z-index:-1;left:50%;top:50%;width:150%;aspect-ratio:1;transform:translate(-50%,-50%);background:url(fotos/mandala.svg) center/contain no-repeat;opacity:.3}
+.foto img{position:absolute;inset:5%;width:90%;height:90%;object-fit:contain;filter:drop-shadow(0 10px 9px rgba(20,8,4,.45))}
+.foto.der img,.foto.izq img,.foto.todo img{inset:0;width:100%;height:100%}
+.foto.der img{object-position:100% 60%}.foto.izq img{object-position:0 60%}
+.foto.todo img{object-fit:cover;object-position:50% 60%;filter:none}
+.con .foto{flex:0 0 46%}
+.con.ancha{grid-column:1/-1;min-height:270px}
+.ancha .foto{flex-basis:52%}
+.ancha .info{padding:26px 28px 22px}
+.ancha h4{font-size:clamp(1.5rem,2.3vw,2.1rem)}
+.ancha p{font-size:1.15rem;max-width:44ch}
+.ancha .price{font-size:1.9rem}
+/* aguas frescas: vitroleros dibujados */
+.c-aguas .platos{grid-template-columns:repeat(5,minmax(0,1fr))}
+.agua{flex-direction:column}
+.agua .jarra{background:#ffe08a;display:flex;justify-content:center;padding:18px 10px 0}
+.agua .jarra svg{display:block;width:min(74%,130px);height:auto}
+.agua .info{padding:14px 14px 14px}
+.nores{padding:10px 0 60px;font-size:1.15rem}
+@media (max-width:1100px){.con:not(.ancha){flex-direction:column}.con:not(.ancha) .foto{flex:none;height:190px}.c-aguas .platos{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:700px){
-  .c-chelas .wrap{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:1fr auto auto;column-gap:12px}
-  .c-chelas h3{grid-column:1;grid-row:1;align-self:end}.c-chelas .sub{grid-column:1;grid-row:2;padding-bottom:14px}
-  .c-chelas .vaso{grid-column:2;grid-row:1/3;height:230px}
-  .c-chelas .cuerpo{grid-column:1/-1;grid-row:3;margin-top:0}
-  .c-aguas .lista .dish.agua{flex-basis:33.33%}
-  .c-aguas h4,.c-aguas .price{font-size:1.15rem}
-  .c-aguas .jarra svg{width:84%}
+  .cartag{grid-template-columns:88px minmax(0,1fr)}
+  .secs{padding-block:6px}
+  .secs button{flex-direction:column;justify-content:center;text-align:center;gap:5px;font-size:.94rem;padding:15px 4px 15px 9px;min-height:58px}
+  .secs button.on::before{width:5px}
+  .secs small{font-size:.85rem;padding:2px 5px}
+  #menu{padding:18px 14px 56px}
+  .cat h3{font-size:1.55rem}
+  .platos{grid-template-columns:minmax(0,1fr);gap:14px;margin-top:14px}.platos+.platos{margin-top:14px}
+  .con,.con.ancha{flex-direction:column;min-height:0}
+  .con .foto,.con:not(.ancha) .foto{flex:none;height:178px}
+  .dish .info,.ancha .info{padding:14px 14px 13px}
+  .ancha h4{font-size:1.45rem}.ancha p{font-size:1.06rem}.ancha .price{font-size:1.6rem}
+  .c-aguas .platos{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .c-aguas .dish:last-child:nth-child(odd){grid-column:1/-1;flex-direction:row}
+  .c-aguas .dish:last-child:nth-child(odd) .jarra{flex:0 0 46%}
+  .agua h4{font-size:1.12rem}.agua .price{font-size:1.25rem}.agua .info{padding:11px}
+  .agua .add{width:40px;height:40px}
 }
-.lista .dish:has(select) .act{margin-top:8px}
-.nores{padding:30px 0 60px;font-size:1.15rem}
+/* ficha del plato */
+html:has(#ficha[open]){overflow:hidden}
+#ficha{border:0;padding:0;margin:auto;width:min(940px,calc(100vw - 40px));max-width:none;max-height:calc(100dvh - 40px);border-radius:14px;background:var(--papel);color:var(--tinta);overflow:hidden}
+#ficha[open]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);animation:sube .26s cubic-bezier(.2,.8,.3,1)}
+#ficha.sinfoto[open]{grid-template-columns:minmax(0,1fr);width:min(520px,calc(100vw - 40px))}
+#ficha::backdrop{background:rgba(44,19,11,.66)}
+@keyframes sube{from{transform:translateY(26px);opacity:0}}
+#ficha .foto{min-height:420px}
+#ficha .foto.claro{background:#ffe08a;display:grid;place-items:end center}
+#ficha .foto.claro::before{display:none}
+#ficha .foto.claro svg{width:min(62%,230px);height:auto;display:block}
+.fcuerpo{display:flex;flex-direction:column;max-height:calc(100dvh - 40px);min-height:0}
+.flee{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:28px 28px 20px}
+.flee h3:focus{outline:none}
+.flee h3{font-size:clamp(1.6rem,3vw,2.1rem);color:var(--verde);padding-right:44px;text-wrap:balance}
+.flee p{margin:10px 0 0;line-height:1.42}
+.flee .pico{background:var(--maiz);border-radius:6px;padding:10px 14px;margin:0 48px 16px 0}
+.flee .precio{margin-top:12px}
+.flee fieldset{border:0;padding:0;margin:20px 0 0}
+.flee legend{font-family:var(--f-display);font-size:1.2rem;padding:0;margin-bottom:10px}
+.ops{display:flex;flex-wrap:wrap;gap:8px}
+.ops label{position:relative;cursor:pointer}
+.ops input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.ops span{display:block;border:2px solid var(--tinta);border-radius:6px;padding:9px 14px;font-weight:600}
+.ops label:hover span{background:rgba(44,19,11,.07)}
+.ops input:checked+span{background:var(--verde);border-color:var(--verde);color:var(--papel)}
+.ops input:focus-visible+span{outline:3px solid var(--chile);outline-offset:2px}
+.fpie{display:flex;gap:14px;padding:14px 28px calc(18px + env(safe-area-inset-bottom,0px));border-top:2px solid var(--borde)}
+.cant{display:flex;align-items:center;gap:4px}
+.cant button{width:46px;height:46px;border-radius:50%;border:2px solid var(--tinta);background:none;font-size:1.5rem;line-height:1;font-weight:700;cursor:pointer}
+.cant button[disabled]{opacity:.35;cursor:default}
+.cant b{min-width:34px;text-align:center;font-size:1.25rem}
+#fadd{flex:1;border:0;border-radius:6px;background:var(--chile);color:var(--papel);font-weight:700;font-size:1.12rem;padding:12px 16px;cursor:pointer;display:flex;justify-content:center;gap:12px}
+#fadd:hover{background:#941a12}
+#fadd[disabled]{background:var(--borde);color:var(--suave);cursor:default}
+#fx{position:absolute;right:16px;top:16px;z-index:2;width:42px;height:42px;border-radius:50%;border:0;background:var(--tinta);color:var(--papel);font-size:1.05rem;cursor:pointer}
+@media (max-width:700px){
+  #ficha,#ficha.sinfoto[open]{width:100vw;margin:auto 0 0;border-radius:18px 18px 0 0;max-height:92dvh}
+  #ficha[open]{display:flex;flex-direction:column}
+  #ficha .foto{min-height:0;flex:0 0 min(30dvh,250px)}
+  #ficha .foto.claro svg{width:auto;height:min(26dvh,215px)}
+  .fcuerpo{flex:1;max-height:none}#ficha.sinfoto .fcuerpo{max-height:92dvh}
+  .flee{padding:20px 18px 16px}.fpie{padding-inline:18px;gap:10px}
+}
 
 body.kmode>*:not(#kitchen):not(script):not(.toast):not(template){display:none!important}
 #kitchen{min-height:100vh;background:#0b0e26;padding-block:16px}
@@ -305,11 +332,14 @@ body.kmode>*:not(#kitchen):not(script):not(.toast):not(template){display:none!im
 @media (max-width:640px){.opina{grid-template-columns:minmax(0,1fr)}.opina #dpCard{width:150px}}
 
 /* VISITA */
-#visitanos{background:var(--verde);color:var(--papel);padding-block:0}
-.visita{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
-.visita img{width:100%;height:100%;min-height:340px;object-fit:cover;display:block}
-.visita .info{padding:clamp(36px,6vw,84px) clamp(20px,5vw,72px);max-width:660px}
-.visita dl{margin:26px 0 30px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 24px}
+#visitanos{background:var(--verde);color:var(--papel);overflow:hidden}
+.visita{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,480px);gap:clamp(36px,7vw,110px);align-items:center}
+.duenos{position:relative;margin:0;isolation:isolate}
+.duenos::before{content:"";position:absolute;z-index:-1;left:50%;top:46%;width:175%;aspect-ratio:1;transform:translate(-50%,-50%);background:url(fotos/mandala.svg) center/contain no-repeat;opacity:.34}
+.duenos img{display:block;width:100%;height:auto;border:14px solid var(--maiz);border-radius:50% 50% 0 0/32% 32% 0 0}
+.visita h2{font-size:clamp(2.4rem,5vw,4rem)}
+.desde{margin:8px 0 0;font-family:var(--f-display);font-size:clamp(1.25rem,2vw,1.6rem)}
+.visita dl{margin:28px 0 32px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 24px;font-size:1.12rem}
 #visitanos h2,.visita dt{color:var(--maiz)}
 .visita dt{font-weight:700}
 .visita dd{margin:0}
@@ -318,7 +348,7 @@ body.kmode>*:not(#kitchen):not(script):not(.toast):not(template){display:none!im
 .visita .btn.s:hover{background:rgba(255,248,230,.14)}
 .visita :focus-visible{outline-color:var(--maiz)}
 .visita .copy{background:none;border:0;padding:0 4px;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
-@media (max-width:860px){.visita{grid-template-columns:minmax(0,1fr)}.visita img{aspect-ratio:4/3;min-height:0}.visita .info{padding-inline:20px}}
+@media (max-width:860px){.visita{grid-template-columns:minmax(0,1fr)}.duenos{order:-1;max-width:400px;margin-inline:auto}.duenos img{border-width:10px}}
 @media (max-width:420px){.visita dl{grid-template-columns:minmax(0,1fr);gap:2px}.visita dd{margin-bottom:12px}}
 footer.site{padding-block:24px;background:var(--tinta);color:var(--papel);font-size:1rem}
 footer.site .wrap{display:flex;justify-content:space-between;gap:8px 24px;flex-wrap:wrap}
@@ -644,12 +674,12 @@ var D={
 "Ver reseñas en Google":"See reviews on Google","Escribe una reseña en Google":"Write a Google review","Tu opinión cuenta":"Your opinion matters",
 "Las reseñas de cada mesa en el recorrido 3D son de esta web; las de Google viven en Google Maps.":"The per-table reviews in the 3D tour belong to this site; Google reviews live on Google Maps.",
 "¿Comiste rico? Déjanos 5 estrellas y una foto de tu plato.":"Ate well? Leave us 5 stars and a photo of your dish.",
-"Idioma":"Language","Para empezar":"Starters","Garnachas":"Snacks","Sigue viendo":"Next:","Hoy es miércoles: cada taco a $1,25":"It's Wednesday: every taco $1.25","Cuatro tacos servidos con cebolla, cilantro y limón":"Four tacos served with onion, cilantro and lime",
+"Idioma":"Language","Para empezar":"Starters","Garnachas":"Snacks","Hoy es miércoles: cada taco a $1,25":"It's Wednesday: every taco $1.25","Cuatro tacos servidos con cebolla, cilantro y limón":"Four tacos served with onion, cilantro and lime",
 "Toca el piso para caminar y arrastra para mirar. Toca una mesa para reservarla o leer sus reseñas.":"Tap the floor to walk and drag to look around. Tap a table to book it or read its reviews.",
 "Precios en dólares. Entregamos a domicilio dentro de Quito.":"Prices in US dollars. We deliver within Quito.","Haz tu pedido":"Order now",
 "¿Qué tal te fue?":"How was it?","Cuéntalo en Google con una foto de tu plato. Cada reseña nos ayuda.":"Tell us on Google with a photo of your dish. Every review helps us.",
 "También puedes reseñar tu mesa tocándola en el recorrido 3D.":"You can also review your table by tapping it in the 3D tour.","Teléfono":"Phone","Teléfono (WhatsApp)":"Phone (WhatsApp)","Reservar una mesa":"Book a table","Reservar esta mesa":"Book this table","Mesa que esté libre":"Any free table","El local":"The restaurant","Te guardamos la mejor mesa libre para tu grupo.":"We'll hold the best free table for your group.","Se guarda tu reserva y se abre WhatsApp con el mensaje listo para el local. Te confirmamos por ahí.":"Your booking is saved and WhatsApp opens with a message ready for us. We'll confirm there.","¿Para cuándo?":"When?","Enviar pedido":"Send order","Antojitos":"Snacks","Tu pedido llega directo a la cocina. Te llamamos para confirmar el envío. Pagas al recibir.":"Your order goes straight to the kitchen. We'll call to confirm delivery. Pay when it arrives.","¡Va! Dime cuántos son y a qué hora, y te guardamos mesa.":"Tell us how many you are and when, and we'll hold a table.",
-"El salón de la entrada, con lámparas de sombrero y tres nichos iluminados en la pared":"The front room, with sombrero lamps and three lit niches on the wall",
+"Abiertos desde 2018":"Open since 2018","Dos hombres con chaqueta de La Taquería, abrazados, en el nicho iluminado del local":"Two men in La Taquería jackets, arm in arm, in the restaurant's lit wall niche","Secciones de la carta":"Menu sections","Chelas":"Beers","Esquites":"Esquites","Sabor":"Flavor","Guisado":"Stew","Relleno":"Filling","Salsa":"Sauce","Elige una opción":"Choose an option","Don Pico te recomienda esto.":"Don Pico recommends this one.",
 "Cerrado ahora, abrimos hoy a las 12:00":"Closed now, open today at 12:00","Cerrado ahora, abrimos mañana a las 12:00":"Closed now, open tomorrow at 12:00",
 "Cochinita, Tinga de res, Tinga de pollo, Chicharrón, Bistec, Campechano, Chorizo, Al pastor, Tripa, Vegetariana":"Cochinita, beef tinga, chicken tinga, chicharrón, steak, campechano, chorizo, al pastor, tripe, veggie","Solo entregas a domicilio dentro de Quito":"Home delivery only, within Quito","Usar mi ubicación (obligatorio)":"Use my location (required)","Necesitamos tu ubicación para confirmar que estás en Quito.":"We need your location to confirm you are in Quito.","Sector":"Neighborhood","Tipo de lugar":"Type of place","Elige…":"Choose…","Casa":"House","Departamento":"Apartment","Oficina":"Office","Calle principal":"Main street","Calle secundaria":"Cross street","Número, piso o referencia (opcional)":"Number, floor or landmark (optional)","Ej. La Carolina, Cumbayá, Quitumbe":"e.g. La Carolina, Cumbayá, Quitumbe","Ej. Av. Amazonas":"e.g. Av. Amazonas","Ej. Naciones Unidas":"e.g. Naciones Unidas","Ej. N36-12, edificio azul, piso 3":"e.g. N36-12, blue building, 3rd floor","✓ Ubicación guardada dentro de Quito. Si cambiaste de lugar, tócala otra vez.":"✓ Saved location in Quito. If you moved, tap it again.","Buscando tu ubicación…":"Finding your location…","Estás fuera de Quito. Por ahora solo entregamos dentro de Quito.":"You are outside Quito. For now we only deliver within Quito.","✓ Ubicación confirmada dentro de Quito.":"✓ Location confirmed within Quito.","No pudimos ver tu ubicación. Activa el permiso de ubicación y vuelve a tocar el botón.":"We could not get your location. Allow location access and tap the button again.","Tu navegador no comparte ubicación. Escríbenos por WhatsApp para tu pedido.":"Your browser does not share location. Message us on WhatsApp to order.","Toca «Usar mi ubicación»: solo entregamos dentro de Quito":"Tap “Use my location”: we only deliver within Quito","Escribe tu sector":"Enter your neighborhood","Elige si es casa, departamento u oficina":"Choose house, apartment or office","Escribe la calle principal":"Enter the main street","Escribe la calle secundaria":"Enter the cross street","Por ahora los pedidos por la página son solo a domicilio. En el local, pídele al mesero.":"For now, web orders are delivery only. At the restaurant, ask your server.","Miércoles":"Wednesdays","Tacos a $1,25 todo el día":"$1.25 tacos all day","Viernes desde las 5 PM":"Fridays from 5 PM","Tacos a $1,25 y cocteles 3x2":"$1.25 tacos and 3-for-2 cocktails","Fines de semana":"Weekends","Torta mojada de chocolate":"Chocolate drenched cake","Pagos":"Payment","Deuna y efectivo":"Deuna and cash","Promos de la semana":"This week's deals"
 };
@@ -663,6 +693,7 @@ var P=[
 [/^(\d+) personas$/,function(m){return m[1]+" people"}],
 [/^(\d+) platos$/,function(m){return m[1]+" dishes"}],
 [/^hace (\d+) min$/,function(m){return m[1]+" min ago"}],
+[/^Agregar (.+)$/,function(m){return "Add "+tr1(m[1])}],
 [/^(.+?) agregado$/,function(m){return tr1(m[1])+" added"}],
 [/^Estás en la (.+?)\. Pide desde la carta y llega directo a la cocina\.$/,function(m){return "You're at "+tr1(m[1])+". Order from the menu and it goes straight to the kitchen."}],
 [/^¡Buena elección! La (?:mesa (\d+)|la barra \(bancos\)) del (.+) tiene su encanto\.$/,function(m){return "Great choice! "+(m[1]?"Table "+m[1]:"The bar")+" in the "+tr1(m[2])+" has its charm."}],
@@ -815,8 +846,10 @@ if(document.body)start();else document.addEventListener("DOMContentLoaded",start
       <button class="antojo" id="antojo" type="button">Que elija Don Pico</button>
     </div>
   </div>
-  <div class="tabsm"><div class="wrap"><div class="chips" id="chips"></div></div></div>
-  <div id="menu"></div>
+  <div class="cartag">
+    <div class="lado"><nav class="secs" id="secs" aria-label="Secciones de la carta"></nav></div>
+    <div id="menu"></div>
+  </div>
 </section>
 
 <section id="resenas">
@@ -835,10 +868,10 @@ if(document.body)start();else document.addEventListener("DOMContentLoaded",start
 </section>
 
 <section id="visitanos">
-  <div class="visita">
-    <img src="fotos/local.webp" width="1284" height="959" loading="lazy" alt="El salón de la entrada, con lámparas de sombrero y tres nichos iluminados en la pared">
+  <div class="wrap visita">
     <div class="info">
       <h2>Visítanos</h2>
+      <p class="desde">Abiertos desde 2018</p>
       <dl>
         <dt>Dirección</dt><dd>Av. Tomás de Berlanga E10-39 y París, Quito</dd>
         <dt>Horario</dt><dd>Lunes a sábado: 12:00 a 21:00<br>Domingo: 12:00 a 17:00</dd>
@@ -848,6 +881,7 @@ if(document.body)start();else document.addEventListener("DOMContentLoaded",start
       </dl>
       <div class="ctas"><a class="btn p" id="visitRes" href="#local">Reservar una mesa</a><a class="btn s" id="visitWa" href="#" target="_blank" rel="noopener">Escríbenos por WhatsApp</a><a class="btn s" href="https://www.google.com/maps/search/?api=1&amp;query=-0.1652584,-78.4776203" target="_blank" rel="noopener">Abrir en Google Maps</a></div>
     </div>
+    <figure class="duenos"><img src="fotos/nicho.webp" width="640" height="860" loading="lazy" alt="Dos hombres con chaqueta de La Taquería, abrazados, en el nicho iluminado del local"></figure>
   </div>
 </section>
 
@@ -886,6 +920,13 @@ if(document.body)start();else document.addEventListener("DOMContentLoaded",start
     <div class="myorders" id="myOrders"></div>
   </footer>
 </aside>
+<dialog id="ficha" aria-labelledby="fnom">
+  <div class="fcuerpo">
+    <button id="fx" type="button" aria-label="Cerrar">✕</button>
+    <div class="flee" id="flee"></div>
+    <div class="fpie"><div class="cant"><button id="fmenos" type="button" aria-label="Quitar uno">−</button><b id="fn" aria-live="polite">1</b><button id="fmas" type="button" aria-label="Agregar uno">+</button></div><button id="fadd" type="button"></button></div>
+  </div>
+</dialog>
 <div class="toast" id="toast" hidden></div>
 <section id="kitchen" hidden>
   <div class="wrap">
@@ -1005,7 +1046,9 @@ var PLATOS={};
 MENU.forEach(function(c){c.items.forEach(function(it){PLATOS[it.n]=it;var n={"Orden de 3 tacos":3,"Orden de 5 tacos":5}[it.n],normal=it.p;if(!n)return;
   Object.defineProperty(it,"p",{get:function(){return esMiercoles()?n*1.25:normal}});Object.defineProperty(it,"antes",{get:function(){return esMiercoles()?normal:0}})})});
 /* fotos de la carta impresa */
-var FOTOS={"Molcajete de guacamole con chicharrón":"guacamole","Sopa Azteca":"sopa-azteca","Orden de 3 tacos":"tacos-orden","Tacos de picaña":"tacos-picana","Tacos de birria":"birria","Tostadas":"tostadas","Quesadilla":"quesadilla","Pozole rojo":"pozole","Chilaquiles":"chilaquiles","Burrito (500 g)":"burrito","Alambre":"alambre","Bandeja completa":"tacos-plato"},EN_NICHO=["tacos-picana","tostadas","quesadilla","alambre"];
+var FOTOS={"Molcajete de guacamole con chicharrón":"guacamole","Sopa Azteca":"sopa-azteca","Orden de 3 tacos":"tacos-orden","Tacos de picaña":"tacos-picana","Tacos de birria":"birria","Tostadas":"tostadas","Quesadilla":"quesadilla","Pozole rojo":"pozole","Chilaquiles":"chilaquiles","Burrito (500 g)":"burrito","Alambre":"alambre","Bandeja completa":"tacos-plato"},
+/* fotos recortadas en un borde: se apoyan en ese lado */
+CORTE={"tacos-picana":"todo",tostadas:"der",alambre:"der",quesadilla:"izq"};
 /* vitroleros de aguas frescas, dibujados con los colores de la carta */
 var AGUAS={
   "Agua de Jamaica":["#a3123a","#c72d55",'<g fill="#5e0a22"><path d="M42 104c-9-3-11-13-4-17 1-8 11-9 14-2 8-1 11 8 5 13 0 8-10 11-15 6z"/><path d="M76 126c-8-2-10-11-4-15 2-7 10-7 12-1 7 0 9 8 4 12 0 6-8 9-12 4z"/></g>'],
@@ -1016,69 +1059,92 @@ var AGUAS={
 };
 var LIMA='<g fill="#f4f7c8" stroke="#3f8a2e" stroke-width="4"><circle cx="44" cy="104" r="13"/><circle cx="74" cy="121" r="13"/></g><path d="M44 94v20M34 104h20M37 97l14 14M51 97l-14 14M74 111v20M64 121h20M67 114l14 14M81 114l-14 14" stroke="#86b84a" stroke-width="2"/>';
 function vitrolero(n){var a=AGUAS[n];return '<svg viewBox="0 0 120 156" aria-hidden="true"><path d="M30 34h60v8c14 8 20 22 20 48 0 30-6 48-16 60H26C16 138 10 120 10 90c0-26 6-40 20-48z" fill="#fff8e6"/><path d="M15 66h90c3 7 5 15 5 24 0 30-6 48-16 60H26C16 138 10 120 10 90c0-9 2-17 5-24z" fill="'+a[0]+'"/><path d="M15 66h90l3 9H12z" fill="'+a[1]+'"/>'+a[2].replace("LIMA",LIMA)+'<path d="M21 78c-3 16-1 38 6 54" fill="none" stroke="#fffdf6" stroke-width="5" stroke-linecap="round" opacity=".75"/><path d="M30 34h60v8c14 8 20 22 20 48 0 30-6 48-16 60H26C16 138 10 120 10 90c0-26 6-40 20-48z" fill="none" stroke="#2c130b" stroke-width="4" stroke-linejoin="round"/><path d="M24 22h72v13H24z" fill="#b4231a" stroke="#2c130b" stroke-width="4" stroke-linejoin="round"/><path d="M50 22v-8q10-10 20 0v8" fill="none" stroke="#2c130b" stroke-width="4"/></svg>'}
-/* color de fondo de cada sección */
-var FONDO={tacos:"verde",entradas:"rojo",esquites:"rojo",garnachas:"verde",mero:"rojo",especial:"verde",chelas:"verde",aguas:"maiz",bebidas:"maiz",extras:"verde"};
-var GRUPOS=[{id:"tacos",t:"Tacos",c:["tacos"]},{id:"entradas",t:"Para empezar",c:["entradas","esquites"]},{id:"garnachas",t:"Garnachas",c:["garnachas"]},{id:"mero",t:"Platos fuertes",c:["mero","especial"]},{id:"bebidas",t:"Bebidas",c:["chelas","aguas","bebidas"]},{id:"extras",t:"Extras",c:["extras"]}];
-var grupo=GRUPOS[0],chips=$("#chips");
-GRUPOS.forEach(function(g){
-  var b=el("button","",g.t);b.type="button";b.dataset.cat=g.id;b.onclick=function(){verGrupo(g,true)};chips.appendChild(b);
+/* color de las tarjetas con foto de cada sección */
+var FONDO={tacos:"verde",entradas:"rojo",garnachas:"verde",mero:"rojo",especial:"verde",chelas:"rojo"};
+/* lo que va a la izquierda, en orden */
+var SECS=[["tacos","Tacos"],["entradas","Para empezar"],["esquites","Esquites"],["garnachas","Garnachas"],["mero","Platos fuertes"],["especial","Para compartir"],["chelas","Chelas"],["aguas","Aguas frescas"],["bebidas","Bebidas"],["extras","Extras"]];
+var ANCHA=["Orden de 3 tacos","Bandeja completa","Michelada"],secs=$("#secs"),vista=null;
+SECS.forEach(function(s){
+  var b=el("button");b.type="button";b.dataset.cat=s[0];b.appendChild(el("span",null,s[1]));
+  b.onclick=function(){if($("#q").value){$("#q").value="";renderMenu()}var c=$("#menu .c-"+s[0]);if(c)c.scrollIntoView({block:"start"})};
+  secs.appendChild(b);
 });
-function verGrupo(g,subir){
-  grupo=g;$("#q").value="";renderMenu();
-  if(subir){var m=$("#menu"),y=m.getBoundingClientRect().top-chips.closest(".tabsm").offsetHeight-$(".nav").offsetHeight;if(y<0)window.scrollBy({top:y,behavior:"instant"})}
-}
+function marcar(id){secs.querySelectorAll("button").forEach(function(b){
+  var on=b.dataset.cat===id;if(on===b.classList.contains("on"))return;b.classList.toggle("on",on);if(on)b.setAttribute("aria-current","true");else b.removeAttribute("aria-current");
+  if(on&&secs.scrollHeight>secs.clientHeight)secs.scrollTop=b.offsetTop-secs.clientHeight/2+b.offsetHeight/2})}
 function norm(s){return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"")}
-function plato(it){
-  var foto=FOTOS[it.n],d=el("article","dish"+(foto?" con":"")+(AGUAS[it.n]?" agua":"")),info=el("div","info");d.id="dish-"+norm(it.n).replace(/[^a-z0-9]+/g,"-");
-  if(foto){var m=el("div","nicho"+(EN_NICHO.indexOf(foto)>=0?" llena":"")),f=el("img");f.src="../img/"+FOTOS[it.n]+".webp";f.alt=it.n;f.loading="lazy";m.appendChild(f);d.appendChild(m)}
-  if(AGUAS[it.n]){var j=el("div","jarra");j.innerHTML=vitrolero(it.n);d.appendChild(j)}
-  info.appendChild(el("h4",null,it.c||it.n));
-  if(it.d)info.appendChild(el("p",null,it.d));
-  var pr=el("div","precio");pr.appendChild(el("span","price",money(it.p)));if(it.antes)pr.appendChild(el("s",null,money(it.antes)));
-  var a=el("div","act"),sel=null;
-  if(it.opt){sel=el("select");sel.setAttribute("aria-label",it.optLabel+" para "+it.n);it.opt.forEach(function(o){sel.appendChild(el("option",null,o))});a.appendChild(sel)}
-  var add=el("button","add","Agregar");add.type="button";add.setAttribute("aria-label","Agregar "+it.n);
-  add.onclick=function(){addToCart(it,sel?sel.value:"");add.textContent="¡Listo!";setTimeout(function(){add.textContent="Agregar"},900)};
-  a.appendChild(add);d.appendChild(info);d.appendChild(pr);d.appendChild(a);
+function foto(it,color){
+  if(AGUAS[it.n]){var j=el("div","jarra");j.innerHTML=vitrolero(it.n);return j}
+  var n=FOTOS[it.n],mich=it.n==="Michelada";if(!n&&!mich)return null;
+  var m=el("div","foto "+color+(CORTE[n]?" "+CORTE[n]:"")),f=el("img");
+  f.src=mich?"fotos/michelada.webp":"../img/"+FOTOS[it.n]+".webp";f.alt=mich?"Michelada con el borde escarchado y limón":it.n;f.loading="lazy";m.appendChild(f);return m;
+}
+function precio(it){var pr=el("div","precio");pr.appendChild(el("span","price",money(it.p)));if(it.antes)pr.appendChild(el("s",null,money(it.antes)));return pr}
+function plato(it,color){
+  var m=foto(it,color),agua=!!AGUAS[it.n],d=el("article","dish"+(agua?" agua":m?" con":"")+(ANCHA.indexOf(it.n)>=0?" ancha":"")),info=el("div","info");
+  d.id="dish-"+norm(it.n).replace(/[^a-z0-9]+/g,"-");d.dataset.n=it.n;
+  if(m)d.appendChild(m);
+  var h=el("h4"),ver=el("button","ver",it.c||it.n);ver.type="button";ver.setAttribute("aria-haspopup","dialog");ver.onclick=function(){abrirFicha(it,color)};h.appendChild(ver);info.appendChild(h);
+  if(it.d||it.n==="Orden de 3 tacos")info.appendChild(el("p",null,it.d||it.opt.join(", ")));
+  var pie=el("div","pie"),add=el("button","add");pie.appendChild(precio(it));
+  add.type="button";add.setAttribute("aria-label","Agregar "+it.n);add.appendChild(el("b"));
+  add.onclick=function(){if(it.opt)abrirFicha(it,color);else addToCart(it,"")};
+  pie.appendChild(add);info.appendChild(pie);d.appendChild(info);
   return d;
 }
 function renderMenu(){
-  var q=norm($("#q").value.trim()),root=$("#menu");root.textContent="";var any=false;
-  chips.querySelectorAll("button").forEach(function(x){var on=!q&&x.dataset.cat===grupo.id;x.classList.toggle("on",on);x.setAttribute("aria-pressed",on);if(on)chips.scrollLeft=x.offsetLeft-chips.offsetLeft-40});
-  MENU.forEach(function(c){
-    if(!q&&grupo.c.indexOf(c.id)<0)return;
-    var items=c.items.filter(function(it){return !q||norm(it.n+" "+(it.d||"")+" "+(it.opt||[]).join(" ")).indexOf(q)>=0});
+  var q=norm($("#q").value.trim()),root=$("#menu"),any=false;root.textContent="";if(vista)vista.disconnect();
+  vista="IntersectionObserver" in window?new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting)marcar(e.target.dataset.cat)})},{rootMargin:"-28% 0px -71% 0px"}):null;
+  secs.querySelector("button").querySelectorAll("small").forEach(function(x){x.remove()});
+  if(esMiercoles())secs.querySelector("button").appendChild(el("small",null,"$1,25"));
+  SECS.forEach(function(sec){
+    var c=MENU.find(function(x){return x.id===sec[0]}),items=c.items.filter(function(it){return !q||norm(it.n+" "+(it.d||"")+" "+(it.opt||[]).join(" ")).indexOf(q)>=0});
     if(!items.length)return;any=true;
-    var s=el("div","cat c-"+c.id+" "+FONDO[c.id]),w=el("div","wrap");s.appendChild(w);w.appendChild(el("h3",null,c.name));
-    if(c.flavors||c.sub)w.appendChild(el("p","sub",c.flavors?SABORES.join(", "):c.sub));
-    if(c.id==="tacos"&&esMiercoles())w.appendChild(el("p","mier","Hoy es miércoles: cada taco a $1,25"));
-    if(c.id==="chelas"){var vaso=el("img","vaso");vaso.src="fotos/michelada.webp";vaso.alt="Michelada con el borde escarchado y limón";vaso.width=349;vaso.height=660;vaso.loading="lazy";w.appendChild(vaso)}
-    var con=items.filter(function(it){return FOTOS[it.n]}),sin=items.filter(function(it){return !FOTOS[it.n]});
-    var cuerpo=el("div","cuerpo n"+Math.min(4,con.length)+(sin.length?"":" solo"));
-    if(con.length){var g=el("div","platos");con.forEach(function(it){g.appendChild(plato(it))});cuerpo.appendChild(g)}
-    if(sin.length){var l=el("div","lista");sin.forEach(function(it){l.appendChild(plato(it))});cuerpo.appendChild(l)}
-    w.appendChild(cuerpo);root.appendChild(s);
+    var s=el("div","cat c-"+c.id+" "+(FONDO[c.id]||""));s.dataset.cat=c.id;s.appendChild(el("h3",null,c.name));
+    if(c.sub)s.appendChild(el("p","sub",c.sub));
+    if(c.id==="tacos"&&esMiercoles())s.appendChild(el("p","mier","Hoy es miércoles: cada taco a $1,25"));
+    /* primero los platos con foto */
+    [true,false].forEach(function(con){var l=items.filter(function(it){return !!(FOTOS[it.n]||it.n==="Michelada")===con});if(!l.length)return;
+      var g=el("div","platos");l.forEach(function(it){g.appendChild(plato(it,FONDO[c.id]))});s.appendChild(g)});
+    root.appendChild(s);if(vista)vista.observe(s);
   });
-  if(!any)root.appendChild(el("div","wrap nores","No encontramos eso en la carta. Prueba con «pastor», «birria» o «michelada»."));
-  else if(!q){var sig=GRUPOS[(GRUPOS.indexOf(grupo)+1)%GRUPOS.length],w2=el("div","wrap sigue"),b=el("button","btn s");b.type="button";b.appendChild(el("span",null,"Sigue viendo"));b.appendChild(document.createTextNode(" "));b.appendChild(el("b",null,sig.t));b.onclick=function(){verGrupo(sig,true)};w2.appendChild(b);root.appendChild(w2)}
+  if(!any)root.appendChild(el("div","nores","No encontramos eso en la carta. Prueba con «pastor», «birria» o «michelada»."));
+  var p=root.querySelector(".cat");marcar(p?p.dataset.cat:"");contarPlatos();
 }
+/* cuántos de cada plato hay ya en el pedido */
+function contarPlatos(){document.querySelectorAll("#menu .dish").forEach(function(d){var n=0;cart.forEach(function(c){if(c.n===d.dataset.n)n+=c.q});d.querySelector(".add b").textContent=n||""})}
+/* ficha del plato: foto grande, sabor y cantidad */
+function abrirFicha(it,color,dice){
+  var F=$("#ficha"),lee=$("#flee"),n=1,op="",m=foto(it,color),x=F.querySelector(".foto");if(x)x.remove();
+  if(m){if(m.className==="jarra")m.className="foto claro";F.insertBefore(m,F.firstChild)}
+  F.classList.toggle("sinfoto",!m);lee.textContent="";
+  if(dice){var p=el("p","pico");p.appendChild(el("b",null,"Don Pico te recomienda esto."));p.appendChild(document.createTextNode(" "));p.appendChild(el("span",null,dice));lee.appendChild(p)}
+  var h=el("h3",null,it.n);h.id="fnom";h.tabIndex=-1;lee.appendChild(h);if(it.d)lee.appendChild(el("p",null,it.d));lee.appendChild(precio(it));
+  if(it.opt){var fs=el("fieldset"),ops=el("div","ops");fs.appendChild(el("legend",null,it.optLabel));
+    it.opt.forEach(function(o){var l=el("label"),r=el("input");r.type="radio";r.name="fop";r.value=o;r.onchange=function(){op=o;pinta()};l.appendChild(r);l.appendChild(el("span",null,o));ops.appendChild(l)});
+    fs.appendChild(ops);lee.appendChild(fs)}
+  function pinta(){var a=$("#fadd"),falta=it.opt&&!op;$("#fn").textContent=n;$("#fmenos").disabled=n<2;a.disabled=!!falta;a.textContent="";
+    a.appendChild(el("span",null,falta?"Elige una opción":"Agregar"));if(!falta)a.appendChild(el("span",null,money(it.p*n)))}
+  $("#fmenos").onclick=function(){n--;pinta()};$("#fmas").onclick=function(){n++;pinta()};
+  $("#fadd").onclick=function(){addToCart(it,op,n);F.close()};
+  pinta();if(!F.open)F.showModal();h.focus();lee.scrollTop=0;
+}
+$("#fx").onclick=function(){$("#ficha").close()};
+$("#ficha").addEventListener("click",function(e){if(e.target===this)this.close()});
+var cart=lsGet("lt_cart",[]);
 $("#q").addEventListener("input",renderMenu);
 renderMenu();
 var PICO_LINES=["¡Ese mero! Te va a encantar.","Con una michelada queda de lujo.","Pídelo con extra guacamole, compadre.","Uno más y nos vamos…"];
 $("#antojo").onclick=function(){
   var food=MENU.filter(function(c){return ["entradas","tacos","garnachas","mero","especial","esquites"].indexOf(c.id)>=0});
   var c=food[Math.floor(Math.random()*food.length)],it=c.items[Math.floor(Math.random()*c.items.length)];
-  verGrupo(GRUPOS.find(function(g){return g.c.indexOf(c.id)>=0}));
-  var d=document.getElementById("dish-"+norm(it.n).replace(/[^a-z0-9]+/g,"-"));
-  if(d){d.scrollIntoView({behavior:"smooth",block:"center"});d.classList.remove("flash");void d.offsetWidth;d.classList.add("flash")}
-  toast("Don Pico dice: "+it.n+". "+PICO_LINES[Math.floor(Math.random()*PICO_LINES.length)]);
+  abrirFicha(it,FONDO[c.id]||"verde",PICO_LINES[Math.floor(Math.random()*PICO_LINES.length)]);
 };
 
 /* ---------- CART ---------- */
-var cart=lsGet("lt_cart",[]);
-function addToCart(it,opt){
-  var key=it.n+"|"+opt,f=cart.find(function(c){return c.k===key});
-  if(f)f.q++;else cart.push({k:key,n:it.n,o:opt,p:it.p,q:1});
+function addToCart(it,opt,n){
+  var key=it.n+"|"+opt,f=cart.find(function(c){return c.k===key});n=n||1;
+  if(f)f.q+=n;else cart.push({k:key,n:it.n,o:opt,p:it.p,q:n});
   saveCart();toast(it.n+(opt?" ("+opt+")":"")+" agregado");
 }
 function preciosAlDia(){cart.forEach(function(c){if(PLATOS[c.n])c.p=PLATOS[c.n].p})}
@@ -1097,7 +1163,7 @@ function renderCart(){
     r.appendChild(l);r.appendChild(q);box.appendChild(r);
   });
   $("#cartTotal").textContent=money(tot);$("#cartCount").textContent=cnt;
-  updateCartWa();
+  updateCartWa();contarPlatos();
 }
 function updateCartWa(){
   var lines=cart.map(function(c){return "• "+c.q+" x "+c.n+(c.o?" ("+c.o+")":"")+" — "+money(c.p*c.q)});
