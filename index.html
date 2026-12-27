@@ -30,6 +30,8 @@ h1,h2,h3{font-family:"Alfa Slab One",Georgia,serif;font-weight:400;line-height:1
 .list{flex:1;overflow-y:auto;padding:16px max(16px,env(safe-area-inset-left,0px)) 110px}
 .sec{scroll-margin-top:8px;margin-bottom:22px}
 .sec h2{font-size:24px;margin:4px 0 10px}
+.mier{margin:-4px 0 10px;font-weight:700}
+.pr s{font-size:.75em;opacity:.65}
 .dish{display:flex;gap:14px;align-items:center;width:100%;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:10px;margin-bottom:10px;color:inherit;font:inherit;cursor:pointer}
 .dish:active{transform:scale(.985)}
 .thumb{width:96px;height:84px;flex:none;border-radius:12px;background:var(--tint);display:grid;place-items:center;overflow:hidden}
@@ -219,11 +221,18 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $$=v=>"$"+v.toFixed(2).replace(".",",");
 const D={};M.forEach((s,a)=>s.items.forEach((it,b)=>D[a+"-"+b]=it));
+/* Miércoles: cada taco a $1,25 todo el día, según el día en Quito (UTC-5). El precio cambia solo. */
+const esMiercoles=()=>new Date(Date.now()-5*36e5).getUTCDay()===3;
+Object.values(D).forEach(it=>{const n={"Orden de 3 tacos":3,"Orden de 5 tacos":5}[it.n];if(!n)return;const normal=it.p;
+ Object.defineProperty(it,"p",{get:()=>esMiercoles()?n*1.25:normal});Object.defineProperty(it,"antes",{get:()=>esMiercoles()?normal:0})});
+const alDia=()=>cart.forEach(c=>c.p=D[c.k].p);
+const antes=it=>it.antes?`<s>${$$(it.antes)}</s> `:"";
+let eraMiercoles=esMiercoles();setInterval(()=>{if(eraMiercoles!==esMiercoles()){eraMiercoles=esMiercoles();refresh()}},60000);
 const cart=[];let mesa=(location.hash.match(/^#mesa-(\d{1,3})$/)||[])[1]||"";
 const pico=t=>`<div class="pico"><svg viewBox="0 0 200 240" aria-hidden="true"><use href="#pico"/></svg><div class="bub">${t}</div></div>`;
 const thumb=it=>it.i?`<div class="thumb"><img loading="lazy" src="img/${it.i}.webp" alt=""></div>`:`<div class="thumb no"><img src="img/logo.webp" alt=""></div>`;
 function drawList(){
- $("#list").innerHTML=M.map((s,a)=>`<section class="sec" id="s-${s.id}"><h2>${s.t}</h2>${s.items.map((it,b)=>{const q=cart.filter(c=>c.k===a+"-"+b).reduce((x,c)=>x+c.q,0);return `<button type="button" class="dish" data-open="${a}-${b}">${thumb(it)}<div class="t"><b>${it.n}${q?`<i class="qn">${q}</i>`:""}</b><span>${it.d}</span></div><div class="pr">${$$(it.p)}</div></button>`}).join("")}</section>`).join("");
+ $("#list").innerHTML=M.map((s,a)=>`<section class="sec" id="s-${s.id}"><h2>${s.t}</h2>${s.id==="tacos"&&esMiercoles()?'<p class="mier">Hoy es miércoles: cada taco a $1,25</p>':""}${s.items.map((it,b)=>{const q=cart.filter(c=>c.k===a+"-"+b).reduce((x,c)=>x+c.q,0);return `<button type="button" class="dish" data-open="${a}-${b}">${thumb(it)}<div class="t"><b>${it.n}${q?`<i class="qn">${q}</i>`:""}</b><span>${it.d}</span></div><div class="pr">${antes(it)}${$$(it.p)}</div></button>`}).join("")}</section>`).join("");
 }
 $("#cats").innerHTML=M.map((s,a)=>`<button type="button" data-cat="${s.id}" aria-pressed="${a===0}">${s.t}</button>`).join("");
 function setMesa(){$("#mesaBtn").textContent=mesa?`Mesa ${mesa}`:"Mesa ?"}
@@ -234,7 +243,7 @@ function closeSheet(){$("#sheet").classList.remove("on");$("#scrim").classList.r
 function openDish(k){
  const it=D[k];cur={k,q:1,o:it.o?it.o[0]:""};
  openSheet(`<div class="hero${it.i?"":" no"}"><img src="img/${it.i||"logo"}.webp" alt="${esc(it.n)}"><span class="lbl">${it.i?"Así llega a tu mesa":"Foto próximamente"}</span></div>
- <div class="body"><div class="row1"><h2>${it.n}</h2><span class="pr">${$$(it.p)}</span></div>${it.d?`<p>${it.d}</p>`:""}
+ <div class="body"><div class="row1"><h2>${it.n}</h2><span class="pr">${antes(it)}${$$(it.p)}</span></div>${it.d?`<p>${it.d}</p>`:""}
  ${it.l?`<div class="lleva">${it.l.map(x=>`<span>${x}</span>`).join("")}</div>`:""}
  ${it.o?`<div class="opt"><h3>${it.ot}</h3><div class="pills">${it.o.map((x,j)=>`<button type="button" data-pick="${esc(x)}" aria-pressed="${j===0}">${x}</button>`).join("")}</div></div>`:""}
  <div class="opt"><h3>¿Alguna indicación?</h3><input class="note" id="nota" placeholder="Ej. sin cebolla, salsa aparte" autocomplete="off"></div>
@@ -256,7 +265,7 @@ function msg(){
  return `🌮 PEDIDO MESA ${mesa||"?"}${nm.trim()?` (${nm.trim()})`:""}\n${cart.map(c=>`• ${c.q} × ${c.n}${c.o?` (${c.o})`:""}${c.nt?` [${c.nt}]`:""}`).join("\n")}\nTotal: ${$$(tot)}`;
 }
 function updSend(){}
-function refresh(){
+function refresh(){alDia();
  const tot=cart.reduce((s,c)=>s+c.p*c.q,0),n=cart.reduce((s,c)=>s+c.q,0);
  $("#cc").textContent=n;$("#ct").textContent=$$(tot);$("#cartbar").classList.toggle("on",n>0);drawList();obs();
 }
@@ -286,7 +295,7 @@ setMesa();
 let db=null,unsubO=null,sending=false;
 const ST=["nuevo","preparando","listo","entregado"];
 async function sendDb(){
- if(sending||!cart.length)return;sending=true;
+ if(sending||!cart.length)return;sending=true;alDia();
  const btn=$("#send");if(btn)btn.textContent="Enviando…";
  const nm=(($("#nm")||{}).value||"").trim().slice(0,40);
  const order={mesa:mesa,nombre:nm,items:cart.map(c=>({n:c.n,o:c.o||"",nt:c.nt||"",q:c.q,p:c.p})),total:Math.round(cart.reduce((s,c)=>s+c.p*c.q,0)*100)/100,estado:"nuevo",t:Date.now()};
