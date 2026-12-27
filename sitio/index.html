@@ -160,7 +160,7 @@ form.f{display:grid;gap:10px;margin-top:10px}
 .cat.v+.cat.v{padding-top:0}
 .cat:not(.v)+.cat:not(.v){padding-top:0}
 .lista{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px 64px;margin-top:28px}
-.lista.corta{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 48px}
+.lista.corta{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 64px}
 @media (max-width:900px){.lista,.lista.corta{grid-template-columns:minmax(0,1fr)}.lista{gap:30px}}
 .dish{display:flex;align-items:center;gap:18px;border-radius:6px}
 .dish>div{flex:1;min-width:0}
@@ -183,7 +183,40 @@ form.f{display:grid;gap:10px;margin-top:10px}
 .cat.v .add:hover{background:#ffcb52}
 .corta .dish{padding-block:7px;gap:12px}
 .corta .dish .act{margin:0;flex:none}
-.corta .dish .foto{width:38px;max-height:72px}
+/* chelas y micheladas: el vaso real, parado sobre el borde de la franja */
+.c-chelas{background:var(--morado);color:var(--papel);padding-bottom:0}
+.c-chelas h3,.c-chelas .price{color:var(--maiz)}
+.c-chelas :focus-visible,.c-extras :focus-visible{outline-color:var(--maiz)}
+.c-chelas .wrap{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:clamp(36px,7vw,100px);grid-template-rows:auto auto 1fr}
+.c-chelas h3,.c-chelas .sub,.c-chelas .lista{grid-column:2}
+.c-chelas .vaso{grid-column:1;grid-row:1/4;align-self:end;height:clamp(420px,44vw,580px);width:auto;display:block}
+.c-chelas .lista{grid-template-columns:minmax(0,1fr);gap:0;margin:22px 0 clamp(36px,5vw,64px);align-content:start}
+.c-chelas .dish{padding-block:10px;gap:20px}
+.c-chelas h4,.c-chelas .price{font-size:clamp(1.4rem,2.3vw,1.85rem)}
+.c-chelas .add{background:var(--maiz);color:var(--tinta)}
+.c-chelas .add:hover{background:#ffcb52}
+.cat:not(.v)+.cat.c-chelas:not(.v),.cat.c-chelas:not(.v)+.cat:not(.v){padding-top:clamp(36px,5vw,64px)}
+/* aguas frescas: vitroleros sobre una repisa */
+.c-aguas .lista{display:flex;align-items:stretch;flex-wrap:wrap;justify-content:center;gap:28px 0;margin-top:20px}
+.c-aguas .dish{flex:0 0 20%;flex-direction:column;align-items:center;gap:0;padding:0;text-align:center}
+.c-aguas .dish>div{flex:none}
+.c-aguas .jarra{width:100%;border-bottom:12px solid #7a4522;box-shadow:0 5px 0 #532b12;display:flex;justify-content:center;margin-bottom:20px}
+.c-aguas .jarra svg{display:block;width:min(74%,172px);height:auto;margin-bottom:-2px}
+.c-aguas .top{flex-direction:column;align-items:center;gap:4px;padding-inline:4px}
+.c-aguas .top i{display:none}
+.c-aguas h4{font-size:1.45rem}
+.c-aguas .price{color:var(--morado)}
+.c-aguas .dish .act{margin-top:auto;padding-top:12px}
+@media (max-width:900px){.lista.corta{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:700px){
+  .c-chelas .wrap{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:1fr auto auto;column-gap:12px}
+  .c-chelas h3{grid-column:1;grid-row:1;align-self:end}.c-chelas .sub{grid-column:1;grid-row:2;padding-bottom:14px}
+  .c-chelas .vaso{grid-column:2;grid-row:1/3;height:230px}
+  .c-chelas .lista{grid-column:1/-1;grid-row:3;margin-top:0;padding-top:16px;border-top:4px solid var(--maiz)}
+  .c-aguas .dish{flex-basis:33.33%}
+  .c-aguas h4,.c-aguas .price{font-size:1.15rem}
+  .c-aguas .jarra svg{width:84%}
+}
 .corta .add{padding:6px 12px}
 .nores{padding:30px 0 60px;font-size:1.15rem}
 
@@ -535,7 +568,7 @@ var D={
 "Para compartir":"To share","Para la banda":"For the crew","Bandeja completa":"Full platter",
 "5 tacos, 5 flautas, quesadilla, porción de nachos y 2 micheladas.":"5 tacos, 5 flautas, a quesadilla, nachos and 2 micheladas.",
 "Bien frías":"Ice cold","Gigante":"Giant","Sin alcohol":"Non-alcoholic","Refrescos":"Sodas","Agua con gas":"Sparkling water","Agua sin gas":"Still water",
-"Agua de Jamaica":"Hibiscus water","Agua de Horchata":"Horchata","Agua de Tamarindo":"Tamarind water","Limonada":"Lemonade","Limonada imperial":"Imperial lemonade",
+"Agua de Jamaica":"Hibiscus water","Agua de Horchata":"Horchata","Agua de Tamarindo":"Tamarind water","Limonada":"Lemonade","Limonada imperial":"Imperial lemonade","Jamaica":"Hibiscus","Tamarindo":"Tamarind","Aguas frescas":"Aguas frescas","Bebidas":"Drinks","Michelada con el borde escarchado y limón":"Michelada with a chile-salted rim and lime",
 "Para acompañar":"On the side","Frijol refrito":"Refried beans","Jalapeños encurtidos":"Pickled jalapeños","Orden de 3 tortillas":"3 tortillas",
 "Nuestro personaje":"Our character","Nombre sugerido":"Suggested name","El vaquero más taquero":"The taco-lovingest cowboy",
 "Llegó a Quito en un Chevy del 84 con un casete de rancheras y una receta de pastor que no le cuenta a nadie. Lentes de aviador, bigote de herradura, camisa turquesa de botones de perla y una panza que es puro orgullo taquero.":"He rolled into Quito in an '84 Chevy with a ranchera tape and an al pastor recipe he never shares. Aviator shades, horseshoe mustache, a turquoise pearl-snap shirt and a belly that's pure taco pride.",
@@ -922,20 +955,32 @@ var MENU=[
   {n:"Bandeja completa",p:25.00,d:"5 tacos, 5 flautas, quesadilla, porción de nachos y 2 micheladas.",tag:"Para la banda"}
  ]},
  {id:"chelas",name:"Chelas y micheladas",sub:"Bien frías",items:[
-  {n:"Modelo",p:6.00},{n:"Corona",p:4.50},{n:"Club",p:3.25},
-  {n:"Michelada",p:5.75},{n:"Chelada",p:5.75},{n:"Licuachela",p:15.00,tag:"Gigante"}
+  {n:"Michelada",p:5.75},{n:"Chelada",p:5.75},{n:"Licuachela",p:15.00},
+  {n:"Modelo",p:6.00},{n:"Corona",p:4.50},{n:"Club",p:3.25}
  ]},
- {id:"bebidas",name:"Bebidas y aguas frescas",sub:"Sin alcohol",items:[
-  {n:"Refrescos",p:1.50},{n:"Agua con gas",p:1.75},{n:"Agua sin gas",p:1.25},{n:"Fuze Tea",p:1.50},
-  {n:"Agua de Jamaica",p:2.50},{n:"Agua de Horchata",p:2.50},{n:"Agua de Tamarindo",p:2.50},{n:"Limonada",p:2.50},{n:"Limonada imperial",p:2.75}
+ {id:"aguas",name:"Aguas frescas",items:[
+  {n:"Agua de Jamaica",c:"Jamaica",p:2.50},{n:"Agua de Horchata",c:"Horchata",p:2.50},{n:"Agua de Tamarindo",c:"Tamarindo",p:2.50},{n:"Limonada",p:2.50},{n:"Limonada imperial",p:2.75}
+ ]},
+ {id:"bebidas",name:"Bebidas",sub:"Sin alcohol",items:[
+  {n:"Refrescos",p:1.50},{n:"Fuze Tea",p:1.50},{n:"Agua con gas",p:1.75},{n:"Agua sin gas",p:1.25}
  ]},
  {id:"extras",name:"Extras",sub:"Para acompañar",items:[
   {n:"Guacamole",p:1.00},{n:"Frijol refrito",p:1.00},{n:"Jalapeños encurtidos",p:1.00},{n:"Orden de 3 tortillas",p:1.00}
  ]}
 ];
 /* fotos de la carta impresa */
-var FOTOS={"Molcajete de guacamole con chicharrón":"guacamole","Sopa Azteca":"sopa-azteca","Orden de 3 tacos":"tacos-orden","Tacos de picaña":"tacos-picana","Tacos de birria":"birria","Tostadas":"tostadas","Quesadilla":"quesadilla","Pozole rojo":"pozole","Chilaquiles":"chilaquiles","Burrito (500 g)":"burrito","Alambre":"alambre","Bandeja completa":"tacos-plato","Michelada":"michelada"},EN_NICHO=["tacos-picana","tostadas","quesadilla","alambre"];
-var FRANJA_VERDE=["esquites","garnachas","chelas","bebidas","extras"],LISTA_CORTA=["chelas","bebidas","extras"];
+var FOTOS={"Molcajete de guacamole con chicharrón":"guacamole","Sopa Azteca":"sopa-azteca","Orden de 3 tacos":"tacos-orden","Tacos de picaña":"tacos-picana","Tacos de birria":"birria","Tostadas":"tostadas","Quesadilla":"quesadilla","Pozole rojo":"pozole","Chilaquiles":"chilaquiles","Burrito (500 g)":"burrito","Alambre":"alambre","Bandeja completa":"tacos-plato"},EN_NICHO=["tacos-picana","tostadas","quesadilla","alambre"];
+/* vitroleros de aguas frescas, dibujados con los colores de la carta */
+var AGUAS={
+  "Agua de Jamaica":["#a3123a","#c72d55",'<g fill="#5e0a22"><path d="M42 104c-9-3-11-13-4-17 1-8 11-9 14-2 8-1 11 8 5 13 0 8-10 11-15 6z"/><path d="M76 126c-8-2-10-11-4-15 2-7 10-7 12-1 7 0 9 8 4 12 0 6-8 9-12 4z"/></g>'],
+  "Agua de Horchata":["#f3e3c0","#fff6df",'<g stroke="#8a4a1f" stroke-width="6" stroke-linecap="round"><path d="M40 118l26-22"/><path d="M58 126l24-16"/></g>'],
+  "Agua de Tamarindo":["#8a4a1c","#a9632c",'<g fill="none" stroke="#4d240b" stroke-width="10" stroke-linecap="round"><path d="M38 98q10 14 26 8"/><path d="M60 126q14 2 22-12"/></g>'],
+  "Limonada":["#d9e27a","#ecf2a6",'LIMA'],
+  "Limonada imperial":["#b7d56a","#d3e996",'LIMA<g fill="none" stroke="#fffdf6" stroke-width="2.5"><circle cx="72" cy="92" r="4"/><circle cx="84" cy="104" r="3"/><circle cx="60" cy="84" r="3"/><circle cx="36" cy="126" r="3"/><circle cx="88" cy="86" r="3"/></g>']
+};
+var LIMA='<g fill="#f4f7c8" stroke="#3f8a2e" stroke-width="4"><circle cx="44" cy="104" r="13"/><circle cx="74" cy="121" r="13"/></g><path d="M44 94v20M34 104h20M37 97l14 14M51 97l-14 14M74 111v20M64 121h20M67 114l14 14M81 114l-14 14" stroke="#86b84a" stroke-width="2"/>';
+function vitrolero(n){var a=AGUAS[n];return '<svg viewBox="0 0 120 156" aria-hidden="true"><path d="M30 34h60v8c14 8 20 22 20 48 0 30-6 48-16 60H26C16 138 10 120 10 90c0-26 6-40 20-48z" fill="#fff8e6"/><path d="M15 66h90c3 7 5 15 5 24 0 30-6 48-16 60H26C16 138 10 120 10 90c0-9 2-17 5-24z" fill="'+a[0]+'"/><path d="M15 66h90l3 9H12z" fill="'+a[1]+'"/>'+a[2].replace("LIMA",LIMA)+'<path d="M21 78c-3 16-1 38 6 54" fill="none" stroke="#fffdf6" stroke-width="5" stroke-linecap="round" opacity=".75"/><path d="M30 34h60v8c14 8 20 22 20 48 0 30-6 48-16 60H26C16 138 10 120 10 90c0-26 6-40 20-48z" fill="none" stroke="#2c130b" stroke-width="4" stroke-linejoin="round"/><path d="M24 22h72v13H24z" fill="#b4231a" stroke="#2c130b" stroke-width="4" stroke-linejoin="round"/><path d="M50 22v-8q10-10 20 0v8" fill="none" stroke="#2c130b" stroke-width="4"/></svg>'}
+var FRANJA_VERDE=["esquites","garnachas","extras"],LISTA_CORTA=["chelas","aguas","bebidas","extras"];
 var activeCat="all";
 var chips=$("#chips");
 [{id:"all",name:"Todo"}].concat(MENU).forEach(function(c){
@@ -952,22 +997,24 @@ function renderMenu(){
     var items=c.items.filter(function(it){return !q||norm(it.n+" "+(it.d||"")+" "+(it.opt||[]).join(" ")).indexOf(q)>=0});
     if(!items.length)return;any=true;
     var corta=LISTA_CORTA.indexOf(c.id)>=0;
-    var s=el("div","cat"+(FRANJA_VERDE.indexOf(c.id)>=0?" v":"")),w=el("div","wrap");s.appendChild(w);w.appendChild(el("h3",null,c.name));
-    w.appendChild(el("p","sub",c.flavors?SABORES.join(", "):c.sub));
+    var s=el("div","cat"+(FRANJA_VERDE.indexOf(c.id)>=0?" v":"")+" c-"+c.id),w=el("div","wrap");s.appendChild(w);w.appendChild(el("h3",null,c.name));
+    if(c.flavors||c.sub)w.appendChild(el("p","sub",c.flavors?SABORES.join(", "):c.sub));
+    if(c.id==="chelas"){var vaso=el("img","vaso");vaso.src="fotos/michelada.webp";vaso.alt="Michelada con el borde escarchado y limón";vaso.width=349;vaso.height=660;vaso.loading="lazy";w.appendChild(vaso)}
     var g=el("div","lista"+(corta?" corta":""));
     items.forEach(function(it){
       var d=el("article","dish"),info=el("div");d.id="dish-"+norm(it.n).replace(/[^a-z0-9]+/g,"-");
-      var t=el("div","top");t.appendChild(el("h4",null,it.n));t.appendChild(el("i"));t.appendChild(el("span","price",money(it.p)));info.appendChild(t);
+      var t=el("div","top");t.appendChild(el("h4",null,it.c||it.n));t.appendChild(el("i"));t.appendChild(el("span","price",money(it.p)));info.appendChild(t);
       if(it.d)info.appendChild(el("p",null,it.d));
       var a=el("div","act"),sel=null;
       if(it.opt){sel=el("select");sel.setAttribute("aria-label",it.optLabel+" para "+it.n);it.opt.forEach(function(o){var op=el("option",null,o);sel.appendChild(op)});a.appendChild(sel)}
-      var add=el("button","add","Agregar");add.type="button";
+      var add=el("button","add","Agregar");add.type="button";add.setAttribute("aria-label","Agregar "+it.n);
       add.onclick=function(){addToCart(it,sel?sel.value:"");add.textContent="¡Listo!";setTimeout(function(){add.textContent="Agregar"},900)};
       a.appendChild(add);
       if(!corta)info.appendChild(a);
       if(FOTOS[it.n]){var f=el("img","foto"+(EN_NICHO.indexOf(FOTOS[it.n])>=0?" nicho":""));f.src="../img/"+FOTOS[it.n]+".webp";f.alt=it.n;f.loading="lazy";if(corta)d.appendChild(f);else{d.appendChild(info);d.appendChild(f)}}
       if(!info.parentNode)d.appendChild(info);
       if(corta)d.appendChild(a);
+      if(AGUAS[it.n]){var j=el("div","jarra");j.innerHTML=vitrolero(it.n);d.insertBefore(j,d.firstChild)}
       g.appendChild(d);
     });
     w.appendChild(g);root.appendChild(s);
