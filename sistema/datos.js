@@ -43,11 +43,25 @@ function Supa(sb) {
     // ---- menú ----
     async productos() { return ok(await sb.from("productos").select("*").order("orden").order("nombre")); },
     async guardarProducto(p) {
-      const f = { nombre: p.nombre, categoria: p.categoria, precio: p.precio, opciones: p.opciones, activo: p.activo, orden: p.orden || 0 };
+      const f = { nombre: p.nombre, categoria: p.categoria, precio: p.precio, opciones: p.opciones, activo: p.activo, orden: p.orden || 0, descripcion: p.descripcion || null, dias: p.dias || [] };
       return p.id ? ok(await sb.from("productos").update(f).eq("id", p.id).select().single())
                   : ok(await sb.from("productos").insert(f).select().single());
     },
     async borrarProducto(id) { ok(await sb.from("productos").delete().eq("id", id)); },
+    async prenderProducto(id, activo) { ok(await sb.from("productos").update({ activo }).eq("id", id).select().single()); },
+
+    // ---- promociones (null = falta correr puesta-a-punto.sql) ----
+    async promos() {
+      const { data, error } = await sb.from("promociones").select("*").order("id");
+      if (error && /PGRST205|42P01/.test(error.code)) return null;
+      if (error) throw error;
+      return data;
+    },
+    async guardarPromo(p) {
+      const f = { nombre: p.nombre, dias: p.dias, desde: p.desde || null, hasta: p.hasta || null, platos: p.platos, activo: p.activo };
+      ok(await (p.id ? sb.from("promociones").update(f).eq("id", p.id) : sb.from("promociones").insert(f)).select().single());
+    },
+    async borrarPromo(id) { ok(await sb.from("promociones").delete().eq("id", id)); },
 
     // ---- inventario ----
     async insumos() { return ok(await sb.from("insumos").select("*").order("nombre")); },
@@ -168,6 +182,13 @@ const MENU = [
  ["Extras",[["Guacamole",1],["Frijol refrito",1],["Jalapeños encurtidos",1],["Orden de 3 tortillas",1]]]
 ];
 
+// las mismas promos con las que arranca la base (puesta-a-punto.sql)
+function promosDemo(prods) {
+  const t = [["Orden de 3 tacos", 3.75], ["Orden de 5 tacos", 6.25]].map(([n, precio]) => ({ id: (prods.find(p => p.nombre === n) || {}).id, precio })).filter(x => x.id);
+  return [{ nombre: "Tacos a $1,25 todo el día", dias: [3], platos: t }, { nombre: "Tacos a $1,25 y cocteles 3x2", dias: [5], desde: "17:00", platos: t }, { nombre: "Torta mojada de chocolate", dias: [6, 0], platos: [] }]
+    .map((p, i) => ({ id: "p" + i, desde: null, hasta: null, activo: true, ...p }));
+}
+
 function semilla() {
   const s = { seq: 1, productos: [], insumos: [], recetas: [], movimientos: [], cajas: [], caja_movs: [], ventas: [], empleados: [], gastos: [] };
   const id = () => s.seq++;
@@ -229,6 +250,7 @@ function Demo() {
   if (s && s.productos && !s.gastos) { s.empleados = []; s.gastos = []; }
   if (!s || !s.productos) { s = semilla(); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
   if (!s.reservas) s.reservas = [];
+  if (!s.promos) s.promos = promosDemo(s.productos);
   const subs = [];
   let ult = "";
   const save = () => { try { ult = JSON.stringify(s); localStorage.setItem(KEY, ult); } catch (e) {} subs.forEach(f => setTimeout(f, 50)); };
@@ -281,7 +303,7 @@ function Demo() {
     async sesion() { return { user: { email: "prueba@pico" } }; },
     async entrar() {}, async salir() {},
     async yo() { return { email: "prueba@pico", nombre: "Modo prueba", rol: "admin" }; },
-    reiniciar() { s = semilla(); s.reservas = []; save(); },
+    reiniciar() { s = semilla(); s.reservas = []; s.promos = promosDemo(s.productos); save(); },
     simularReserva() {
       const pick = a => a[Math.floor(Math.random() * a.length)];
       const d = new Date(); d.setDate(d.getDate() + Math.floor(Math.random() * 4));
@@ -304,8 +326,8 @@ function Demo() {
     async estadoReserva(rid, estado) { const r = s.reservas.find(x => x.id === rid); if (r) r.estado = estado; save(); },
     simularWeb() {
       const pick = a => a[Math.floor(Math.random() * a.length)];
-      const items = [];
-      for (let j = 0; j < 1 + Math.floor(Math.random() * 3); j++) { const p = pick(s.productos); items.push({ n: p.nombre, o: p.opciones.length ? pick(p.opciones) : "", nt: pick(["", "", "sin cebolla", "salsa aparte"]), q: 1 + Math.floor(Math.random() * 2), p: p.precio }); }
+      const items = [], hay = s.productos.filter(p => p.activo && PICO.tocaDia(p.dias)); if (!hay.length) return;
+      for (let j = 0; j < 1 + Math.floor(Math.random() * 3); j++) { const p = pick(hay); items.push({ n: p.nombre, o: p.opciones.length ? pick(p.opciones) : "", nt: pick(["", "", "sin cebolla", "salsa aparte"]), q: 1 + Math.floor(Math.random() * 2), p: PICO.precioHoy(p.nombre, p.precio) }); }
       const app = Math.random() < 0.4;
       nueva(app ? "app" : "menu", app ? pick(["llevar","domicilio"]) : "mesa", String(1 + Math.floor(Math.random() * 12)), app ? pick(["Andrea","Luis","Majo","Carlos"]) : "", items, app);
       save();
@@ -318,6 +340,10 @@ function Demo() {
       save();
     },
     async borrarProducto(pid) { s.productos = s.productos.filter(x => x.id !== pid); s.recetas = s.recetas.filter(r => r.producto_id !== pid); save(); },
+    async prenderProducto(pid, activo) { s.productos.find(x => x.id === pid).activo = activo; save(); },
+    async promos() { return cp(s.promos); },
+    async guardarPromo(p) { if (p.id) Object.assign(s.promos.find(x => x.id === p.id), p); else s.promos.push({ ...p, id: "p" + id() }); save(); },
+    async borrarPromo(pid) { s.promos = s.promos.filter(x => x.id !== pid); save(); },
     async insumos() { return cp(s.insumos).sort((a, b) => a.nombre.localeCompare(b.nombre)); },
     async guardarInsumo(i) {
       if (s.insumos.some(x => x.nombre.toLowerCase() === i.nombre.toLowerCase() && x.id !== i.id)) throw new Error("Ya existe un insumo con ese nombre");

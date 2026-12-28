@@ -26,7 +26,7 @@ function falla(e) {
   const t = String(e && (e.message || e.details) || e);
   if (/sin_caja/.test(t)) { CAJA = null; pintarCaja(); return pedirCaja(); }
   if (/ya_cobrada/.test(t)) return msg("Esa comanda ya estaba cobrada.", true);
-  if (/Could not find the function|PGRST202/.test(t)) return msg("Falta correr el archivo puesta-a-punto.sql en Supabase.", true);
+  if (/Could not find the|PGRST20[245]/.test(t)) return msg("Falta correr el archivo puesta-a-punto.sql en Supabase.", true);
   if (/mesa_ocupada/.test(t)) return msg(t.replace(/^.*mesa_ocupada:\s*/, "") + ". Elige otra hora u otra mesa.", true);
   if (/duplicate|ya existe/i.test(t)) return msg("Ya existe uno con ese nombre.", true);
   if (/Failed to fetch|NetworkError/i.test(t)) return msg("Sin conexión. Revisa el internet e intenta otra vez.", true);
@@ -44,12 +44,19 @@ function beep() {
 }
 
 // ---------- estado ----------
-let DB, YO, PRODS = [], INS = [], RECS = [], CAJA = null, POR = [], HOY = [], EMPS = [], tab = "comandas";
+let DB, YO, PRODS = [], PROMOS = [], INS = [], RECS = [], CAJA = null, POR = [], HOY = [], EMPS = [], tab = "comandas";
 const CATS_G = ["Compras de insumos", "Sueldos y personal", "IESS", "Arriendo", "Luz, agua e internet", "Gas", "Mantenimiento", "Publicidad", "Delivery y comisiones", "Impuestos (SRI)", "Otros"];
 const MET_G = { efectivo: "Efectivo", transferencia: "Transferencia / Deuna", tarjeta: "Tarjeta", otro: "Otro" };
 const FREC = { mensual: "Mensual", quincenal: "Quincenal", semanal: "Semanal", diario: "Por día" };
 const visto = new Set(); let primera = true;
 const esAdmin = () => YO && YO.rol === "admin";
+
+// platos y promos juntos: el precio de hoy depende de los dos. PROMOS null = falta correr puesta-a-punto.sql
+async function cargarMenu() {
+  [PRODS, PROMOS] = await Promise.all([DB.productos(), DB.promos()]);
+  if (PROMOS) PICO.ponerPromos(PROMOS, PRODS);
+}
+const seVende = p => p.activo && PICO.tocaDia(p.dias);
 
 // ---------- arranque ----------
 async function init() {
@@ -91,7 +98,7 @@ async function arrancar() {
   $("#who").textContent = YO.email;
   $("#demoBar").hidden = !DB.demo;
   document.querySelectorAll("[data-admin]").forEach(b => b.hidden = !esAdmin());
-  try { [PRODS, INS, RECS, CAJA] = await Promise.all([DB.productos(), DB.insumos(), DB.recetas(), DB.cajaAbierta()]); } catch (e) { falla(e); }
+  try { [, INS, RECS, CAJA] = await Promise.all([cargarMenu(), DB.insumos(), DB.recetas(), DB.cajaAbierta()]); } catch (e) { falla(e); }
   pintarCats(); pintarCart(); pintarCaja(); pintarLow();
   await cargarCola();
   contarReservas();
@@ -108,6 +115,8 @@ async function refrescar() {
     CAJA = await DB.cajaAbierta(); pintarCaja();
     await cargarCola(true);
     await contarReservas();
+    // lo que el dueño prende o apaga desde otro aparato llega solo a esta pantalla
+    if (tab === "comandas") { await cargarMenu(); if (firmaCats() !== catsVistas) pintarCats(); }
     if (tab === "reservas" && !escribiendo()) await vReservas();
     if (tab === "caja" && !escribiendo()) await vCaja();
     if (tab === "inventario" && !escribiendo()) { const n = await DB.insumos(); if (!escribiendo()) { INS = n; vInventario(); } }
@@ -138,11 +147,11 @@ async function irA(t) {
     if (t === "reservas") await vReservas();
     if (t === "caja") await vCaja();
     if (t === "inventario") { INS = await DB.insumos(); vInventario(); }
-    if (t === "menu") { [PRODS, INS, RECS] = await Promise.all([DB.productos(), DB.insumos(), DB.recetas()]); vMenu(); }
+    if (t === "menu") { [, INS, RECS] = await Promise.all([cargarMenu(), DB.insumos(), DB.recetas()]); vMenu(); }
     if (t === "reportes") { [PRODS, INS, RECS] = await Promise.all([DB.productos(), DB.insumos(), DB.recetas()]); vReportes(); }
     if (t === "gastos") { EMPS = await DB.empleados(); await vGastos(); }
     if (t === "personal") { EMPS = await DB.empleados(); await vPersonal(); }
-    if (t === "comandas") { PRODS = await DB.productos(); pintarCats(); }
+    if (t === "comandas") { await cargarMenu(); pintarCats(); }
   } catch (e) { falla(e); }
 }
 
@@ -155,8 +164,11 @@ $("#seg").addEventListener("click", e => {
   document.querySelectorAll("#seg button").forEach(x => x.setAttribute("aria-pressed", x === b));
   document.querySelectorAll(".pos>[data-pane]").forEach(p => p.classList.toggle("on", p.dataset.pane === b.dataset.pane));
 });
+let catsVistas = "";
+const firmaCats = () => JSON.stringify(PRODS.filter(seVende).map(p => [p, precio(p)]));
 function pintarCats() {
-  const act = PRODS.filter(p => p.activo);
+  catsVistas = firmaCats();
+  const act = PRODS.filter(seVende);
   const cats = [...new Set(act.map(p => p.categoria))];
   if (!cats.includes(cat)) cat = cats[0] || "";
   $("#cats").innerHTML = cats.map(c => `<button data-cat="${esc(c)}" aria-pressed="${c === cat}">${esc(c)}</button>`).join("");
@@ -164,7 +176,7 @@ function pintarCats() {
 }
 function pintarProds() {
   const q = $("#buscar").value.trim().toLowerCase();
-  const ps = PRODS.filter(p => p.activo && (q ? p.nombre.toLowerCase().includes(q) : p.categoria === cat));
+  const ps = PRODS.filter(p => seVende(p) && (q ? p.nombre.toLowerCase().includes(q) : p.categoria === cat));
   $("#prods").innerHTML = `<div class="grid">${ps.map(p => `<button class="prod" data-p="${p.id}"><b>${esc(p.nombre)}</b><span>${$$(precio(p))}</span></button>`).join("") || '<p class="muted">No hay platos.</p>'}</div>`;
 }
 $("#cats").addEventListener("click", e => { const b = e.target.closest("[data-cat]"); if (!b) return; cat = b.dataset.cat; $("#buscar").value = ""; pintarCats(); });
@@ -632,37 +644,154 @@ function costoPlato(p) { // promedio entre las opciones
   const ops = (p.opciones || []).length ? p.opciones : [""];
   return ops.reduce((s, o) => s + costoItem(p.nombre, o), 0) / ops.length;
 }
+let verMenu = "platos", buscaMenu = "";
+const interruptor = (attr, on, si, no, de) => `<button type="button" class="sw" role="switch" aria-checked="${on}" ${attr} aria-label="${esc(de)}"><i></i>${on ? si : no}</button>`;
 function vMenu() {
   const el = $("#v-menu");
+  el.innerHTML = `<div class="tipo sub">${[["platos", "Platos"], ["promos", "Promos"], ["recetas", "Recetas"]].map(([k, t]) => `<button type="button" data-ver="${k}" aria-pressed="${k === verMenu}">${t}</button>`).join("")}</div><div id="menuIn"></div>`;
+  ({ platos: vPlatos, promos: vPromos, recetas: vRecetas })[verMenu]($("#menuIn"));
+}
+
+// ---- platos: prender, apagar, agregar, editar, quitar ----
+function vPlatos(el) {
+  el.innerHTML = `<div class="row" style="margin-bottom:6px"><h2 class="grow">Platos</h2><button class="btn y" id="nuevoP">+ Agregar plato</button></div>
+    <p class="muted" style="margin:0 0 12px">Apaga lo que se acabó y préndelo cuando haya. El menú QR, la app y la página web cambian solos en un minuto.</p>
+    <input id="bMenu" placeholder="Buscar plato…" aria-label="Buscar plato" value="${esc(buscaMenu)}" style="max-width:520px;margin-bottom:12px"><div class="two" id="platosL"></div>`;
+  $("#nuevoP").addEventListener("click", () => editarPlato(null));
+  $("#bMenu").addEventListener("input", e => { buscaMenu = e.target.value; pintarPlatos(); });
+  pintarPlatos();
+}
+const sinTilde = t => String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+function pintarPlatos() {
+  const q = sinTilde(buscaMenu.trim()), ps = PRODS.filter(p => sinTilde(p.nombre).includes(q));
+  $("#platosL").innerHTML = [...new Set(ps.map(p => p.categoria))].map(c => `<div class="card"><h3>${esc(c)}</h3>${ps.filter(p => p.categoria === c).map(p => {
+    const hoy = precio(p), info = [p.dias && p.dias.length ? "Solo " + PICO.listaDias(p.dias).toLowerCase() + (p.activo && !seVende(p) ? " (hoy no sale)" : "") : "", hoy < p.precio ? "En promo ahora" : ""].filter(Boolean).join(" · ");
+    return `<div class="pl ${p.activo ? "" : "no"}">${interruptor(`data-on="${p.id}"`, p.activo, "Hay", "No hay", p.nombre)}
+      <div class="t"><b>${esc(p.nombre)}</b>${info ? `<small>${esc(info)}</small>` : ""}</div>
+      <div class="pr">${$$(hoy)}${hoy < p.precio ? `<s>${$$(p.precio)}</s>` : ""}</div><button class="btn o s" data-edp="${p.id}" aria-label="Editar ${esc(p.nombre)}">Editar</button></div>`; }).join("")}</div>`).join("") || '<p class="muted">No hay platos con ese nombre.</p>';
+}
+$("#v-menu").addEventListener("click", async e => {
+  const t = e.target, b = t.closest("[data-ver],[data-edp],[data-on],[data-pon],[data-edpr]"); if (!b) return;
+  const d = b.dataset;
+  if (d.ver) { verMenu = d.ver; return vMenu(); }
+  if (d.edp) return editarPlato(PRODS.find(p => p.id == d.edp));
+  if (d.edpr) return editarPromo(PROMOS.find(p => p.id == d.edpr));
+  b.disabled = true;
+  try {
+    if (d.on) {
+      const p = PRODS.find(x => x.id == d.on);
+      await DB.prenderProducto(p.id, !p.activo); await cargarMenu(); pintarPlatos(); pintarCats();
+      msg(p.activo ? `${p.nombre}: apagado, ya no se puede pedir.` : `${p.nombre}: prendido.`);
+    } else {
+      const p = PROMOS.find(x => x.id == d.pon);
+      await DB.guardarPromo({ ...p, activo: !p.activo }); await cargarMenu(); vMenu(); pintarCats();
+      msg(p.activo ? "Promo apagada." : "Promo prendida.");
+    }
+  } catch (x) { b.disabled = false; falla(x); }
+});
+
+// ---- promos: qué días, a qué hora y a qué precio ----
+function vPromos(el) {
+  if (!PROMOS) { el.innerHTML = '<div class="card"><h2>Promos</h2><p>Para usar esta parte falta correr el archivo <b>puesta-a-punto.sql</b> en Supabase.</p></div>'; return; }
+  el.innerHTML = `<div class="row" style="margin-bottom:6px"><h2 class="grow">Promos</h2><button class="btn y" id="nuevaPr">+ Agregar promo</button></div>
+    <p class="muted" style="margin:0 0 12px">El precio baja solo los días y horas que escojas, y vuelve al normal cuando termina.</p>
+    <div class="card">${PROMOS.map(p => {
+      const ps = p.platos.map(x => ({ x, p: PRODS.find(y => y.id === x.id) })).filter(o => o.p);
+      return `<div class="pl ${p.activo ? "" : "no"}">${interruptor(`data-pon="${p.id}"`, p.activo, "Prendida", "Apagada", p.nombre)}
+        <div class="t"><b>${esc(p.nombre)}</b><small>${esc(PICO.cuando(p))}${PICO.toca(p) ? ' <span class="pill listo">Corriendo ahora</span>' : ""}</small>
+        <small>${ps.length ? ps.map(o => `${esc(o.p.nombre)} a <b style="display:inline">${$$(o.x.precio)}</b> (normal ${$$(o.p.precio)})`).join("<br>") : "Solo anuncio en la página web"}</small></div>
+        <button class="btn o s" data-edpr="${p.id}" aria-label="Editar ${esc(p.nombre)}">Editar</button></div>`; }).join("") || '<p class="muted" style="margin:0">Todavía no hay promos.</p>'}</div>`;
+  $("#nuevaPr").addEventListener("click", () => editarPromo(null));
+}
+// Botones de lunes a domingo; leer() devuelve los días marcados
+const botonesDias = dias => `<div class="opts dias">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button type="button" data-dia="${d}" aria-pressed="${dias.includes(d)}" aria-label="${PICO.DIAS[d]}">${PICO.DIAS[d].slice(0, 3)}</button>`).join("")}</div>`;
+function usarDias(w) {
+  w.querySelector(".dias").addEventListener("click", e => { const b = e.target.closest("[data-dia]"); if (b) b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true"); });
+  return () => [...w.querySelectorAll("[data-dia][aria-pressed=true]")].map(b => +b.dataset.dia);
+}
+const TODOS = [0, 1, 2, 3, 4, 5, 6];
+function editarPromo(p) {
+  const n = !p; p = p || { nombre: "", dias: [], desde: "", hasta: "", platos: [], activo: true };
+  let filas = p.platos.filter(x => PRODS.some(y => y.id === x.id)).map(x => ({ id: x.id, precio: String(x.precio).replace(".", ",") }));
+  if (n) filas.push({ id: 0, precio: "" });
+  const w = ventana(`<form><h2>${n ? "Nueva promo" : "Editar promo"}</h2>
+    <label>Nombre <small>Así la ve el cliente.</small><input id="n" maxlength="60" required placeholder="Ej. Tacos a $1,25" value="${esc(p.nombre)}"></label>
+    <div class="campo">¿Qué días?${botonesDias(p.dias.length ? p.dias : n ? [] : TODOS)}</div>
+    <div class="row"><label class="grow">Desde <small>Vacío: todo el día</small><input id="d" type="time" value="${esc((p.desde || "").slice(0, 5))}"></label>
+      <label class="grow">Hasta <small>Vacío: hasta cerrar</small><input id="h" type="time" value="${esc((p.hasta || "").slice(0, 5))}"></label></div>
+    <div class="campo">Platos y precio de promo <small>Si no pones platos, solo sale como anuncio en la página web.</small></div>
+    <div id="pp" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div><button type="button" class="btn o s" id="addP">+ Otro plato</button></div>
+    <div class="row">${n ? "" : '<button type="button" class="btn r" id="del">Quitar</button>'}<button class="btn y grow">Guardar</button></div></form>`);
+  const dias = usarDias(w);
+  const pintar = () => {
+    w.querySelector("#pp").innerHTML = filas.map((f, k) => `<div class="pp"><select class="grow" data-k="${k}" aria-label="Plato"><option value="">Escoge un plato…</option>${[...new Set(PRODS.map(x => x.categoria))].map(c => `<optgroup label="${esc(c)}">${PRODS.filter(x => x.categoria === c).map(x => `<option value="${x.id}" ${x.id === f.id ? "selected" : ""}>${esc(x.nombre)} (${$$(x.precio)})</option>`).join("")}</optgroup>`).join("")}</select>
+      <input data-k="${k}" inputmode="decimal" placeholder="Precio" aria-label="Precio de promo" value="${esc(f.precio)}"><button type="button" class="btn o s" data-rm="${k}" aria-label="Quitar plato">×</button></div>`).join("");
+  };
+  pintar();
+  const pp = w.querySelector("#pp");
+  pp.addEventListener("input", e => { const f = filas[+e.target.dataset.k]; if (e.target.tagName === "SELECT") f.id = +e.target.value; else f.precio = e.target.value; });
+  pp.addEventListener("click", e => { const b = e.target.closest("[data-rm]"); if (b) { filas.splice(+b.dataset.rm, 1); pintar(); } });
+  w.querySelector("#addP").addEventListener("click", () => { filas.push({ id: 0, precio: "" }); pintar(); });
+  w.querySelector("form").addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const nombre = w.querySelector("#n").value.trim(), ds = dias(), desde = w.querySelector("#d").value, hasta = w.querySelector("#h").value;
+    if (!nombre) return msg("Escribe el nombre de la promo.", true);
+    if (!ds.length) return msg("Marca al menos un día.", true);
+    if (desde && hasta && hasta <= desde) return msg("La hora de fin debe ser después de la de inicio.", true);
+    const platos = [];
+    for (const f of filas) {
+      if (!f.id && !String(f.precio).trim()) continue;
+      const pr = PRODS.find(x => x.id === f.id), v = num(f.precio);
+      if (!pr) return msg("Escoge el plato de cada precio.", true);
+      if (!(v > 0)) return msg(`Escribe el precio de promo de ${pr.nombre}.`, true);
+      if (v >= +pr.precio) return msg(`${pr.nombre} cuesta ${$$(pr.precio)}: el precio de promo tiene que ser menor.`, true);
+      if (platos.some(x => x.id === f.id)) return msg(`${pr.nombre} está repetido.`, true);
+      platos.push({ id: f.id, precio: r2(v) });
+    }
+    try { await DB.guardarPromo({ id: p.id, nombre, dias: ds.length === 7 ? [] : ds, desde: desde || null, hasta: hasta || null, platos, activo: p.activo }); await cargarMenu(); cerrar(); vMenu(); pintarCats(); msg("Promo guardada."); } catch (x) { falla(x); }
+  });
+  const del = w.querySelector("#del");
+  if (del) del.addEventListener("click", async () => {
+    if (!confirm(`¿Quitar la promo "${p.nombre}"? Si solo quieres pausarla, apágala.`)) return;
+    try { await DB.borrarPromo(p.id); await cargarMenu(); cerrar(); vMenu(); pintarCats(); msg("Promo quitada."); } catch (x) { falla(x); }
+  });
+}
+
+// ---- recetas y costos ----
+function vRecetas(el) {
   const cats = [...new Set(PRODS.map(p => p.categoria))];
-  el.innerHTML = `<div class="row" style="margin-bottom:12px"><h2 class="grow">Menú y recetas</h2><button class="btn y" id="nuevoP">+ Nuevo plato</button></div>
-    <p class="muted" style="margin-top:0">La receta dice qué insumos lleva cada plato; con eso se descuenta el inventario y se calcula el costo. Si cambias un precio o desmarcas "Se vende" (por ejemplo, cuando algo se agota), el menú QR, la app y la página web lo muestran solos en unos minutos. Un plato nuevo solo sale en Comandas.</p>
+  el.innerHTML = `<h2>Recetas y costos</h2>
+    <p class="muted">La receta dice qué insumos lleva cada plato; con eso se descuenta el inventario y se calcula el costo.</p>
     ${cats.map(c => `<div class="card scroll" style="margin-bottom:12px"><h3>${esc(c)}</h3><table><tr><th>Plato</th><th class="n">Precio</th><th class="n">Costo</th><th class="n">Margen</th><th></th></tr>
       ${PRODS.filter(p => p.categoria === c).map(p => { const co = costoPlato(p), base = sinIva(p.precio), m = co == null ? null : (base - co) / base;
-        return `<tr style="${p.activo ? "" : "opacity:.5"}"><td><b>${esc(p.nombre)}</b>${p.activo ? "" : ' <span class="pill">oculto</span>'}${(p.opciones || []).length ? `<div class="muted" style="font-size:12px">${p.opciones.length} opciones</div>` : ""}</td>
+        return `<tr style="${p.activo ? "" : "opacity:.5"}"><td><b>${esc(p.nombre)}</b>${p.activo ? "" : ' <span class="pill">apagado</span>'}${(p.opciones || []).length ? `<div class="muted" style="font-size:12px">${p.opciones.length} opciones</div>` : ""}</td>
         <td class="n">${$$(p.precio)}</td><td class="n">${co == null ? '<span class="muted">sin receta</span>' : $$(co)}</td>
         <td class="n" style="color:${m == null ? "" : m < 0.5 ? "var(--red)" : "var(--ok)"};font-weight:700">${m == null ? "" : Math.round(m * 100) + "%"}</td>
         <td><button class="btn o s" data-edp="${p.id}">Editar</button></td></tr>`; }).join("")}</table></div>`).join("")}
     <p class="muted">Margen = (precio sin IVA − costo) ÷ precio sin IVA.</p>`;
-  $("#nuevoP").addEventListener("click", () => editarPlato(null));
 }
-$("#v-menu").addEventListener("click", e => { const b = e.target.closest("[data-edp]"); if (b) editarPlato(PRODS.find(p => p.id == b.dataset.edp)); });
 function editarPlato(p) {
-  const n = !p; p = p || { nombre: "", categoria: "", precio: 0, opciones: [], activo: true, orden: PRODS.length };
+  const n = !p; p = p || { nombre: "", categoria: "", precio: "", opciones: [], activo: true, orden: Math.max(0, ...PRODS.map(x => +x.orden || 0)) + 1 };
   let filas = RECS.filter(r => r.producto_id === p.id).map(r => ({ insumo_id: r.insumo_id, opcion: r.opcion, cantidad: r.cantidad }));
   const cats = [...new Set(PRODS.map(x => x.categoria))];
   const w = ventana(`<form><h2>${n ? "Nuevo plato" : esc(p.nombre)}</h2>
-    <label>Nombre <small>(igual que en el menú de la web, para que se descuente bien)</small><input id="n" maxlength="60" required value="${esc(p.nombre)}"></label>
-    <div class="row"><label class="grow">Categoría<input id="c" list="dlCats" required value="${esc(p.categoria)}"><datalist id="dlCats">${cats.map(c => `<option value="${esc(c)}">`).join("")}</datalist></label>
-      <label class="grow">Precio con IVA<input id="p" inputmode="decimal" required value="${esc(p.precio)}"></label></div>
-    <label>Opciones <small>(separadas por coma, ej. Pollo, Res, Al pastor)</small><input id="o" value="${esc((p.opciones || []).join(", "))}"></label>
-    <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="a" style="width:auto;min-height:0" ${p.activo ? "checked" : ""}> Se vende (visible en Comandas)</label>
-    <h3>Receta</h3>
+    <label>Nombre<input id="n" maxlength="60" required value="${esc(p.nombre)}"></label>
+    <div class="row" style="align-items:flex-end"><label class="grow">Categoría<select id="c">${cats.map(c => `<option ${c === p.categoria ? "selected" : ""}>${esc(c)}</option>`).join("")}<option value="">+ Otra categoría…</option></select></label>
+      <label style="width:130px">Precio con IVA<input id="p" inputmode="decimal" required placeholder="0,00" value="${esc(String(p.precio).replace(".", ","))}"></label></div>
+    <label id="cnL" ${cats.length ? "hidden" : ""}>Nombre de la categoría nueva<input id="cn" maxlength="30"></label>
+    <label>Descripción <small>${p.clave ? "La web ya tiene una. Escribe aquí solo si quieres cambiarla." : "Qué trae el plato (opcional)."}</small><textarea id="de" maxlength="200" rows="2">${esc(p.descripcion || "")}</textarea></label>
+    <label>Sabores u opciones <small>Separados por coma. Ej.: Pollo, Res, Al pastor. Vacío si no se escoge nada.</small><input id="o" value="${esc((p.opciones || []).join(", "))}"></label>
+    <div class="campo">¿Qué días se vende?${botonesDias(p.dias && p.dias.length ? p.dias : TODOS)}</div>
+    <label class="chk"><input type="checkbox" id="a" ${p.activo ? "checked" : ""}> Hay (el cliente lo puede pedir)</label>
+    <details ${verMenu === "recetas" ? "open" : ""}><summary style="cursor:pointer;font-weight:700;padding:6px 0">Receta (para el inventario)</summary>
     ${INS.length ? "" : '<p class="muted" style="margin:0">Primero agrega insumos en Inventario.</p>'}
     <div class="scroll"><table class="rec" id="rec"></table></div>
-    <div class="row"><button type="button" class="btn o s" id="addR" ${INS.length ? "" : "disabled"}>+ Insumo</button><span class="grow"></span><b id="cost"></b></div>
-    <div class="row">${n ? "" : '<button type="button" class="btn r" id="del">Borrar</button>'}<button class="btn y grow">Guardar</button></div></form>`);
-  const opsDe = () => w.querySelector("#o").value.split(",").map(s => s.trim()).filter(Boolean);
+    <div class="row"><button type="button" class="btn o s" id="addR" ${INS.length ? "" : "disabled"}>+ Insumo</button><span class="grow"></span><b id="cost"></b></div></details>
+    <div class="row">${n ? "" : '<button type="button" class="btn r" id="del">Quitar del menú</button>'}<button class="btn y grow">Guardar</button></div></form>`);
+  const dias = usarDias(w);
+  w.querySelector("#c").addEventListener("change", e => { w.querySelector("#cnL").hidden = !!e.target.value; if (!e.target.value) w.querySelector("#cn").focus(); });
+  const opsDe = () => [...new Set(w.querySelector("#o").value.split(",").map(s => s.trim().slice(0, 40)).filter(Boolean))];
   function pintar() {
     const ops = opsDe();
     w.querySelector("#rec").innerHTML = filas.length ? `<tr><th>Insumo</th><th>Cuándo</th><th>Cantidad</th><th></th></tr>` + filas.map((f, k) => {
@@ -690,13 +819,18 @@ function editarPlato(p) {
     ev.preventDefault();
     const pr = num(w.querySelector("#p").value);
     if (isNaN(pr) || pr < 0) return msg("Escribe el precio.", true);
+    const nombre = w.querySelector("#n").value.trim(), categoria = w.querySelector("#c").value || w.querySelector("#cn").value.trim(), ds = dias();
+    if (!nombre) return msg("Escribe el nombre del plato.", true);
+    if (PRODS.some(x => x.id !== p.id && x.nombre.toLowerCase() === nombre.toLowerCase())) return msg("Ya existe un plato con ese nombre.", true);
+    if (!categoria) { w.querySelector("#cn").focus(); return msg("Escribe la categoría.", true); }
+    if (!ds.length) return msg("Marca al menos un día. Si no hay, apágalo.", true);
     const rec = filas.map(f => ({ insumo_id: f.insumo_id, opcion: f.opcion, cantidad: num(f.cantidad) }));
     if (rec.some(f => !(f.cantidad > 0))) return msg("Revisa las cantidades de la receta.", true);
     const vistos = new Set(); for (const f of rec) { const k = f.insumo_id + "|" + f.opcion; if (vistos.has(k)) return msg("Hay un insumo repetido en la receta.", true); vistos.add(k); }
-    const d = { id: p.id, nombre: w.querySelector("#n").value.trim(), categoria: w.querySelector("#c").value.trim() || "Otros", precio: r2(pr), opciones: opsDe(), activo: w.querySelector("#a").checked, orden: p.orden };
+    const d = { id: p.id, nombre, categoria, descripcion: w.querySelector("#de").value.trim(), dias: ds.length === 7 ? [] : ds, precio: r2(pr), opciones: opsDe(), activo: w.querySelector("#a").checked, orden: p.orden };
     try {
       await DB.guardarProducto(d);
-      PRODS = await DB.productos();
+      await cargarMenu();
       const g = PRODS.find(x => x.nombre === d.nombre);
       if (g) await DB.guardarReceta(g.id, rec);
       RECS = await DB.recetas(); cerrar(); vMenu(); pintarCats(); msg("Guardado.");
@@ -704,8 +838,8 @@ function editarPlato(p) {
   });
   const del = w.querySelector("#del");
   if (del) del.addEventListener("click", async () => {
-    if (!confirm(`¿Borrar "${p.nombre}" y su receta? Las ventas pasadas no se tocan. Si solo quieres que no salga, desmarca "Se vende".`)) return;
-    try { await DB.borrarProducto(p.id); PRODS = await DB.productos(); RECS = await DB.recetas(); cerrar(); vMenu(); pintarCats(); msg("Borrado."); } catch (x) { falla(x); }
+    if (!confirm(`¿Quitar "${p.nombre}" del menú para siempre, con su receta? Las ventas pasadas no se tocan. Si solo se acabó por hoy, mejor apágalo.`)) return;
+    try { await DB.borrarProducto(p.id); await cargarMenu(); RECS = await DB.recetas(); cerrar(); vMenu(); pintarCats(); msg("Plato quitado."); } catch (x) { falla(x); }
   });
 }
 

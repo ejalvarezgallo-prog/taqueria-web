@@ -243,15 +243,16 @@ const M=[
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $$=v=>"$"+(+v).toFixed(2).replace(".",",");
-const D={};M.forEach((s,a)=>s.items.forEach((it,b)=>D[a+"-"+b]=it));
-/* Promoción de tacos (miércoles, y viernes desde las 5 PM): el precio cambia solo. Las reglas están en lib/comun.js */
-Object.values(D).forEach(it=>{it.base=it.p;
- Object.defineProperty(it,"p",{get:()=>PICO.precioHoy(it.n,it.base)});Object.defineProperty(it,"antes",{get:()=>it.p<it.base?it.base:0})});
-const alDia=()=>cart.forEach(c=>c.p=D[c.k].p);
+/* El dueño maneja platos, precios, sabores y promos en el sistema. Este menú es el de arranque: PICO.armar (lib/comun.js) lo pone al día */
+let D={},cart=[]; // D: clave del plato → plato
+const ARMAR={op:"o",lab:"ot",secs:{Especialidades:["esp"],Tacos:["tacos"],Botanas:["botanas"],Garnachas:["garnachas"],"Platos fuertes":["fuertes"],"Chelas y micheladas":["chelas"],Bebidas:["bebidas"],Extras:["extras"]},seccion:(id,t)=>({id,t})};
+const hay=c=>D[c.k]&&!D[c.k].agotado&&(!c.o||(D[c.k].o||[]).includes(c.o));
+function armar(filas){if(!PICO.armar(M,filas,ARMAR))return false;D={};M.forEach(s=>s.items.forEach(it=>D[it.k]=it));return true}
+armar(null);PICO.cartaGuardada(armar);
+const alDia=()=>cart.forEach(c=>{c.p=D[c.k].p;c.n=D[c.k].n});
 const antes=it=>it.antes?`<s>${$$(it.antes)}</s> `:"";
-let eraPromo=PICO.promoTacos();setInterval(()=>{if(eraPromo!==PICO.promoTacos()){eraPromo=PICO.promoTacos();refresh()}},60000);
 const ls={get(k,d){try{const v=localStorage.getItem("pico_"+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem("pico_"+k,JSON.stringify(v))}catch(e){}}};
-const cart=ls.get("cart",[]).filter(c=>D[c.k]);
+cart=ls.get("cart",[]);cart.forEach(c=>{if(!D[c.k])c.k=c.n});cart=cart.filter(hay);
 const me=Object.assign({tipo:"domicilio",nombre:"",tel:"",dir:"",ref:"",mesa:"",hora:"Lo antes posible",sector:"",dtipo:"Casa",prin:"",sec:"",geo:null},ls.get("me",{}));
 me.tipo="domicilio";
 /* Solo entregas dentro de Quito (urbano + valles cercanos) */
@@ -274,18 +275,20 @@ const fin=o=>o.estado==="entregado"||o.estado==="cancelado"||Date.now()-o.t>6*36
 
 /* ---------- menú ---------- */
 function drawList(){
- $("#list").innerHTML=M.map((s,a)=>`<section class="sec" id="s-${s.id}"><h2>${s.t}</h2>${s.id==="tacos"&&PICO.promoTacos()?`<p class="mier">${PICO.textoPromo()}</p>`:""}${s.items.map((it,b)=>{if(it.agotado)return "";const q=cart.filter(c=>c.k===a+"-"+b).reduce((x,c)=>x+c.q,0);return `<button type="button" class="dish" data-open="${a}-${b}">${thumb(it)}<div class="t"><b>${it.n}${q?`<i class="qn">${q}</i>`:""}</b><span>${it.d}</span></div><div class="pr">${antes(it)}${$$(it.p)}</div></button>`}).join("")}</section>`).join("");
+ const vivas=M.map(s=>({s,l:s.items.filter(it=>!it.agotado)})).filter(x=>x.l.length);
+ $("#list").innerHTML=vivas.map(({s,l})=>`<section class="sec" id="s-${s.id}"><h2>${esc(s.t)}</h2>${PICO.promosDe(l).map(p=>`<p class="mier">Hoy: ${esc(p.nombre)}</p>`).join("")}${l.map(it=>{const q=cart.filter(c=>c.k===it.k).reduce((x,c)=>x+c.q,0);return `<button type="button" class="dish" data-open="${esc(it.k)}">${thumb(it)}<div class="t"><b>${esc(it.n)}${q?`<i class="qn">${q}</i>`:""}</b><span>${esc(it.d)}</span></div><div class="pr">${antes(it)}${$$(it.p)}</div></button>`}).join("")}</section>`).join("");
+ const cats=vivas.map(({s})=>s.id).join();if($("#cats").dataset.v===cats)return;$("#cats").dataset.v=cats;
+ $("#cats").innerHTML=vivas.map(({s},a)=>`<button type="button" data-cat="${s.id}" aria-pressed="${a===0}">${esc(s.t)}</button>`).join("");
 }
-$("#cats").innerHTML=M.map((s,a)=>`<button type="button" data-cat="${s.id}" aria-pressed="${a===0}">${s.t}</button>`).join("");
 let cur=null;
 function openSheet(h){$("#sheet").innerHTML=`<button class="close" type="button" data-close aria-label="Cerrar">✕</button>`+h;$("#sheet").scrollTop=0;$("#sheet").classList.add("on");$("#scrim").classList.add("on")}
 function closeSheet(){$("#sheet").classList.remove("on");$("#scrim").classList.remove("on")}
 function openDish(k){
- const it=D[k];cur={k,q:1,o:it.o?it.o[0]:""};
+ const it=D[k];if(!it)return;cur={k,q:1,o:it.o?it.o[0]:""};
  openSheet(`<div class="hero${it.i?"":" no"}"><img src="img/${it.i||"logo"}.webp" alt="${esc(it.n)}"><span class="lbl">${it.i?"Así llega tu plato":"Foto próximamente"}</span></div>
- <div class="body"><div class="row1"><h2>${it.n}</h2><span class="pr">${antes(it)}${$$(it.p)}</span></div>${it.d?`<p>${it.d}</p>`:""}
- ${it.l?`<div class="lleva">${it.l.map(x=>`<span>${x}</span>`).join("")}</div>`:""}
- ${it.o?`<div class="opt"><h3>${it.ot}</h3><div class="pills">${it.o.map((x,j)=>`<button type="button" data-pick="${esc(x)}" aria-pressed="${j===0}">${x}</button>`).join("")}</div></div>`:""}
+ <div class="body"><div class="row1"><h2>${esc(it.n)}</h2><span class="pr">${antes(it)}${$$(it.p)}</span></div>${it.d?`<p>${esc(it.d)}</p>`:""}
+ ${it.l&&!it.propia?`<div class="lleva">${it.l.map(x=>`<span>${x}</span>`).join("")}</div>`:""}
+ ${it.o?`<div class="opt"><h3>${esc(it.ot)}</h3><div class="pills">${it.o.map((x,j)=>`<button type="button" data-pick="${esc(x)}" aria-pressed="${j===0}">${esc(x)}</button>`).join("")}</div></div>`:""}
  <div class="opt"><h3>¿Alguna indicación?</h3><input class="in" id="nota" maxlength="80" placeholder="Ej. sin cebolla, salsa aparte" autocomplete="off"></div>
  <div class="addrow"><div class="step"><button type="button" data-st="-1" aria-label="Menos">−</button><output id="sq">1</output><button type="button" data-st="1" aria-label="Más">+</button></div><button type="button" class="big" id="addB">Agregar · ${$$(it.p)}</button></div></div>`);
 }
@@ -368,6 +371,8 @@ async function send(){
   cart.length=0;sending=false;refresh();go("mis");watchAll();
  }catch(err){
   sending=false;btn.disabled=false;btn.textContent="Enviar pedido a la cocina";
+  const ag=PICO.agotado(err);
+  if(ag){cart=cart.filter(c=>c.n.toLowerCase()!==ag.toLowerCase());refresh();PICO.carta(sb,ponerCarta);openSheet(`<div class="body pg"><h2>Se acaba de agotar</h2>${pico(esc(ag)+" ya no hay por hoy. Lo quitamos de tu pedido: revísalo y vuelve a enviarlo.")}</div>`);return}
   openSheet(`<div class="body pg"><h2>No se pudo enviar</h2>${pico("Uy, no logré conectar con la cocina. Revisa tu internet y vuelve a intentar.")}<button type="button" class="big red" id="retry" style="margin-top:12px">Intentar de nuevo</button></div>`);
  }
 }
@@ -428,8 +433,8 @@ document.addEventListener("click",e=>{
  if(t.closest("[data-close]")||t===$("#scrim"))return closeSheet();
  if(el=t.closest("[data-cat]")){document.querySelectorAll("[data-cat]").forEach(b=>b.setAttribute("aria-pressed",b===el));$("#s-"+el.dataset.cat).scrollIntoView({behavior:"smooth"});return}
  if(el=t.closest("[data-pick]")){cur.o=el.dataset.pick;el.parentNode.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b===el));return}
- if(el=t.closest("[data-st]")){cur.q=Math.max(1,cur.q+ +el.dataset.st);$("#sq").textContent=cur.q;$("#addB").textContent=`Agregar · ${$$(D[cur.k].p*cur.q)}`;return}
- if(t.closest("#addB")){const it=D[cur.k],nt=$("#nota").value.trim().slice(0,80);const f=cart.find(c=>c.k===cur.k&&c.o===cur.o&&c.nt===nt);f?f.q+=cur.q:cart.push({k:cur.k,n:it.n,p:it.p,o:cur.o,nt,q:cur.q});closeSheet();refresh();const b=$("#cartbar");b.classList.remove("bump");void b.offsetWidth;b.classList.add("bump");return}
+ if(el=t.closest("[data-st]")){if(!D[cur.k])return closeSheet();cur.q=Math.max(1,cur.q+ +el.dataset.st);$("#sq").textContent=cur.q;$("#addB").textContent=`Agregar · ${$$(D[cur.k].p*cur.q)}`;return}
+ if(t.closest("#addB")){const it=D[cur.k];if(!it||it.agotado){closeSheet();return}const nt=$("#nota").value.trim().slice(0,80);const f=cart.find(c=>c.k===cur.k&&c.o===cur.o&&c.nt===nt);f?f.q+=cur.q:cart.push({k:cur.k,n:it.n,p:it.p,o:cur.o,nt,q:cur.q});closeSheet();refresh();const b=$("#cartbar");b.classList.remove("bump");void b.offsetWidth;b.classList.add("bump");return}
  if(t.closest("#cartbar"))return go("pedido");
  if(el=t.closest("[data-cq]")){const c=cart[el.dataset.cq];c.q+= +el.dataset.d;if(c.q<=0)cart.splice(el.dataset.cq,1);refresh();return}
  if(t.closest("#geoBtn"))return pedirGeo();
@@ -437,7 +442,7 @@ document.addEventListener("click",e=>{
  if(el=t.closest("[data-hora]")){me.hora=el.dataset.hora;save();el.parentNode.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b===el));return}
  if(t.closest("#send"))return send();
  if(t.closest("#retry")){closeSheet();go("pedido");return}
- if(el=t.closest("[data-again]")){const o=orders[+el.dataset.again];o.items.forEach(c=>{const k=Object.keys(D).find(k=>D[k].n===c.n);if(k&&!D[k].agotado){const f=cart.find(x=>x.k===k&&x.o===c.o&&x.nt===c.nt);f?f.q+=c.q:cart.push({k,n:D[k].n,p:D[k].p,o:c.o,nt:c.nt,q:c.q})}});refresh();go("pedido");return}
+ if(el=t.closest("[data-again]")){const o=orders[+el.dataset.again];o.items.forEach(c=>{const k=Object.keys(D).find(k=>D[k].n===c.n);if(k&&hay({k,o:c.o})){const f=cart.find(x=>x.k===k&&x.o===c.o&&x.nt===c.nt);f?f.q+=c.q:cart.push({k,n:D[k].n,p:D[k].p,o:c.o,nt:c.nt,q:c.q})}});refresh();go("pedido");return}
 });
 document.addEventListener("input",e=>{const f=e.target.dataset&&e.target.dataset.f;if(!f)return;let v=e.target.value;if(f==="mesa"){v=v.replace(/\D/g,"").slice(0,3);e.target.value=v}me[f]=v;e.target.classList.remove("bad");save()});
 const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){const id=en.target.id.slice(2);document.querySelectorAll("[data-cat]").forEach(b=>{b.setAttribute("aria-pressed",b.dataset.cat===id);if(b.dataset.cat===id)b.scrollIntoView({block:"nearest",inline:"nearest"})})}}),{root:$("#v-menu"),rootMargin:"0px 0px -70% 0px"});
@@ -451,10 +456,11 @@ if(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)$("#howIn
 try{if("serviceWorker" in navigator&&location.protocol==="https:"&&!window.claude)navigator.serviceWorker.register("pedir-sw.js").catch(()=>{})}catch(e){}
 
 
-/* precios y agotados del sistema */
-function cartaViva(){PICO.carta(sb,m=>{let cambio=false;Object.values(D).forEach(it=>{const x=m[it.n.toLowerCase()];if(!x)return;if(it.base!==x.precio||!!it.agotado===x.activo){cambio=true;it.base=x.precio;it.agotado=!x.activo}});
- if(!cambio)return;for(let i=cart.length-1;i>=0;i--)if(D[cart[i].k].agotado)cart.splice(i,1);
- const escribe=document.activeElement&&document.activeElement.closest("#v-pedido");if(escribe){alDia();save();drawList();obs();refreshBar()}else refresh()})}
-drawList();obs();refreshBar();watchAll();poll();cartaViva();setInterval(cartaViva,300000);
+/* platos, precios y promos del sistema */
+function ponerCarta(filas){if(!armar(filas))return;
+ const fuera=cart.filter(c=>!hay(c));cart=cart.filter(hay);
+ if(fuera.length)openSheet(`<div class="body pg"><h2>Ya no hay</h2>${pico(fuera.map(c=>esc(c.n+(c.o?" ("+c.o+")":""))).join(", ")+". Lo quitamos de tu pedido.")}</div>`);
+ const escribe=document.activeElement&&document.activeElement.closest("#v-pedido");if(escribe&&!fuera.length){alDia();save();drawList();obs();refreshBar()}else refresh()}
+drawList();obs();refreshBar();watchAll();poll();PICO.seguirCarta(sb,ponerCarta);
 }
 </script>

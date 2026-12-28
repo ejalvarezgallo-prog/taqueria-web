@@ -3,7 +3,7 @@
 --
 -- Seguridad y arreglos antes de usar el sistema todos los días.
 -- Cómo correrlo: Supabase > SQL Editor > New query > pegar TODO > Run.
--- Se puede correr varias veces. No borra pedidos, ventas ni reservas.
+-- Se puede correr varias veces. No borra pedidos, ventas, reservas ni lo que el dueño cambió en el menú.
 -- Va DESPUÉS de sistema.sql y reservas.sql. Si algún día vuelves a correr
 -- uno de esos dos, corre este otra vez al final.
 -- ============================================================
@@ -23,16 +23,77 @@ update public.ventas v set telefono = p.telefono, direccion = p.direccion, hora 
  where p.id = v.id and v.telefono = '' and v.direccion = '' and v.hora = '';
 
 
--- ---------- 2. Precio del día ----------
--- Promoción: cada taco a $1,25 los miércoles todo el día y los viernes desde las 5 PM (hora de Quito).
+-- ---------- 2. El dueño edita el menú y las promos ----------
+-- Todo esto se maneja desde el sistema, pestaña "Menú".
+-- clave: el nombre con el que nació el plato en la web. Si el dueño le cambia el nombre,
+--        la web sigue sabiendo qué foto y qué texto le tocan.
+do $$ begin
+  if not exists (select 1 from information_schema.columns
+                  where table_schema = 'public' and table_name = 'productos' and column_name = 'clave') then
+    alter table public.productos add column clave text not null default '';
+    update public.productos set clave = nombre;
+  end if;
+end $$;
+alter table public.productos add column if not exists descripcion text;                  -- vacía = la que ya trae la web
+alter table public.productos add column if not exists dias int[] not null default '{}';   -- 0 domingo … 6 sábado; vacío = todos los días
+
+-- Promociones: qué días, a qué hora y a qué precio queda cada plato.
+-- Sin platos es solo un anuncio en la página web (ej. "Torta mojada de chocolate").
+do $$ begin
+  if to_regclass('public.promociones') is null then
+    create table public.promociones (
+      id     bigint generated always as identity primary key,
+      nombre text not null check (char_length(nombre) between 1 and 60),
+      dias   int[] not null default '{}',              -- igual que en productos
+      desde  time,                                     -- vacío = desde que abre
+      hasta  time,                                     -- vacío = hasta que cierra
+      platos jsonb not null default '[]',              -- [{"id": 11, "precio": 3.75}]
+      activo boolean not null default true,
+      check (jsonb_typeof(platos) = 'array'),
+      check (not jsonb_path_exists(platos, '$[*] ? (@.id.type() != "number" || @.precio.type() != "number" || @.precio < 0)'))
+    );
+    -- Las que ya anunciaba la web (solo la primera vez: después manda el dueño).
+    insert into public.promociones (nombre, dias, desde, platos)
+    select x.nombre, x.dias, x.desde, case when x.tacos then coalesce(
+             (select jsonb_agg(jsonb_build_object('id', p.id, 'precio', t.precio) order by t.precio)
+                from (values ('orden de 3 tacos', 3.75), ('orden de 5 tacos', 6.25)) t(n, precio)
+                join public.productos p on lower(p.nombre) = t.n), '[]') else '[]' end
+      from (values (1, 'Tacos a $1,25 todo el día', '{3}'::int[], null::time, true),
+                   (2, 'Tacos a $1,25 y cocteles 3x2', '{5}', '17:00', true),
+                   (3, 'Torta mojada de chocolate', '{6,0}', null, false)) x(k, nombre, dias, desde, tacos)
+     order by x.k;
+  end if;
+end $$;
+alter table public.promociones enable row level security;
+revoke all on public.promociones from anon;
+grant select on public.promociones to anon;
+grant select, insert, update, delete on public.promociones to authenticated;
+drop policy if exists "clientes ven promos" on public.promociones;
+drop policy if exists "personal lee" on public.promociones;
+drop policy if exists "admin escribe" on public.promociones;
+create policy "clientes ven promos" on public.promociones for select to anon using (activo);
+create policy "personal lee" on public.promociones for select to authenticated using (public.es_personal());
+create policy "admin escribe" on public.promociones for all to authenticated using (public.es_admin()) with check (public.es_admin());
+
+-- ¿Toca ese día y a esa hora? (hora de Quito)
+create or replace function public.toca_hoy(p_dias int[], p_desde time, p_hasta time, p_cuando timestamptz default now())
+returns boolean language sql stable set search_path = public as $$
+  select (cardinality(p_dias) = 0 or extract(dow from q.t)::int = any(p_dias))
+     and (p_desde is null or q.t::time >= p_desde)
+     and (p_hasta is null or q.t::time < p_hasta)
+  from (select p_cuando at time zone 'America/Guayaquil' as t) q;
+$$;
+
+-- Precio del plato en este momento: el de la promo más barata que toque, o el normal.
 create or replace function public.precio_hoy(p_nombre text, p_precio numeric, p_cuando timestamptz default now())
 returns numeric language sql stable set search_path = public as $$
-  select case
-    when n.tacos is not null
-     and (extract(dow from q.t) = 3 or (extract(dow from q.t) = 5 and extract(hour from q.t) >= 17))
-    then n.tacos * 1.25 else p_precio end
-  from (select p_cuando at time zone 'America/Guayaquil' as t) q,
-       (select case lower(p_nombre) when 'orden de 3 tacos' then 3 when 'orden de 5 tacos' then 5 end as tacos) n;
+  select least(p_precio, (
+    select min((x ->> 'precio')::numeric)
+      from public.promociones m
+     cross join lateral jsonb_array_elements(m.platos) x
+      join public.productos p on p.id = (x ->> 'id')::bigint
+     where m.activo and lower(p.nombre) = lower(p_nombre)
+       and public.toca_hoy(m.dias, m.desde, m.hasta, p_cuando)));
 $$;
 
 
@@ -40,7 +101,7 @@ $$;
 -- El celular del cliente no decide el precio, ni si ya está pagado, ni la hora del pedido.
 create or replace function public.revisar_items(p_items jsonb) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
-declare it jsonb; v_items jsonb := '[]'; n text; o text; nt text; q int; pr numeric; nom text;
+declare it jsonb; v_items jsonb := '[]'; n text; o text; nt text; q int; pr numeric; nom text; hay boolean;
 begin
   if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) not between 1 and 40 then
     raise exception 'items';
@@ -55,8 +116,11 @@ begin
     if lower(n) = 'refrescos' then n := 'Refresco'; end if;
     if lower(o) = 'pastor' then o := 'Al pastor'; end if;
     nom := null; pr := null;
-    select nombre, public.precio_hoy(nombre, precio) into nom, pr
-      from public.productos where lower(nombre) = lower(n) order by activo desc limit 1;
+    select nombre, public.precio_hoy(nombre, precio), activo and public.toca_hoy(dias, null, null) into nom, pr, hay
+      from public.productos where lower(n) in (lower(nombre), lower(clave))
+     order by lower(nombre) = lower(n) desc, activo desc limit 1;
+    -- el dueño lo apagó mientras el cliente escogía: la página le avisa y actualiza el menú
+    if nom is not null and not hay then raise exception 'agotado: %', nom; end if;
     if nom is null then  -- no está en el menú del sistema: entra, pero avisa
       nom := n;
       pr := case when it ->> 'p' ~ '^\d{1,3}(\.\d{1,4})?$' then round((it ->> 'p')::numeric, 2) else 0 end;
@@ -103,11 +167,11 @@ create policy "cocina actualiza" on public.pedidos for update to authenticated
 create policy "cocina borra" on public.pedidos for delete to authenticated using (public.es_personal());
 
 
--- ---------- 5. La web lee los precios del sistema ----------
--- Cambias un precio o desmarcas "Se vende" en el sistema y las páginas lo muestran solas.
--- Los clientes solo ven nombre, precio y si se vende.
+-- ---------- 5. La web lee el menú del sistema ----------
+-- Lo que el dueño prende, apaga, agrega o quita en el sistema, las páginas lo muestran solas.
+-- Los clientes ven la carta, nunca recetas ni costos.
 revoke all on public.productos from anon;
-grant select (nombre, precio, activo) on public.productos to anon;
+grant select (id, nombre, categoria, precio, opciones, activo, orden, clave, descripcion, dias) on public.productos to anon;
 drop policy if exists "clientes ven la carta" on public.productos;
 create policy "clientes ven la carta" on public.productos for select to anon using (true);
 
