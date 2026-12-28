@@ -208,6 +208,8 @@ dialog .x{position:absolute;right:10px;top:10px;border:0;background:#0000000d;bo
       <button class="btn s o" id="dReset">Empezar de cero</button>
     </div>
 
+    <div class="demo" id="sinRed" role="alert" style="background:var(--red);color:#fff" hidden>Sin conexión: lo que ves puede estar atrasado. Reintentando…</div>
+
     <!-- COMANDAS -->
     <section id="v-comandas">
       <div class="seg" id="seg"><button data-pane="nueva" aria-pressed="true">Nueva comanda</button><button data-pane="cola" aria-pressed="false">Por cobrar <span id="nPend2"></span></button></div>
@@ -226,7 +228,7 @@ dialog .x{position:absolute;right:10px;top:10px;border:0;background:#0000000d;bo
               <label class="grow" id="telL" hidden>Teléfono<input id="tel" inputmode="tel" maxlength="20" placeholder="09…"></label>
             </div>
             <div class="row" id="dirR" hidden style="margin-top:8px">
-              <label class="grow">Dirección<input id="dir" maxlength="200" placeholder="Calle, número y referencia"></label>
+              <label class="grow">Dirección<input id="dir" maxlength="300" placeholder="Calle, número y referencia"></label>
               <label style="width:150px">Hora<input id="hor" maxlength="20" placeholder="Lo antes posible"></label>
             </div>
             <ul id="cart"></ul>
@@ -267,11 +269,13 @@ dialog .x{position:absolute;right:10px;top:10px;border:0;background:#0000000d;bo
 </div>
 
 <dialog id="dlg"><button class="x" type="button" aria-label="Cerrar" onclick="this.closest('dialog').close()">×</button><div id="dlgIn"></div></dialog>
+<datalist id="mesasL"></datalist>
 <div class="msg" id="msg" hidden></div>
 <div id="ticket"></div>
 
 <script src="../cocina/config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="../lib/supabase.min.js"></script>
+<script src="../lib/comun.js"></script>
 <script src="datos.js"></script>
 <script src="app.js"></script>
 </body>

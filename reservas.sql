@@ -8,6 +8,7 @@
 --
 -- Cómo correrlo: Supabase > SQL Editor > New query > pegar TODO > Run.
 -- Se puede correr varias veces sin dañar nada. Necesita que ya hayas corrido sistema.sql.
+-- IMPORTANTE: después de este archivo corre siempre puesta-a-punto.sql.
 -- ============================================================
 
 

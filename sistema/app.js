@@ -15,7 +15,8 @@ const fecha = d => new Date(d).toLocaleDateString("es-EC", { day: "2-digit", mon
 const fechaHora = d => fecha(d) + " " + hora(d);
 const hace = d => { const m = Math.floor((Date.now() - new Date(d)) / 60000); return m < 1 ? "ahora" : m < 60 ? `hace ${m} min` : `hace ${Math.floor(m / 60)} h ${m % 60} min`; };
 const ORIGEN = { menu: "Menú QR", app: "App", local: "Local", web: "Página web" };
-const METODO = { efectivo: "Efectivo", tarjeta: "Tarjeta", transferencia: "Transferencia", payphone: "Payphone", otro: "Otro", "": "Sin cobrar" };
+const METODO = { efectivo: "Efectivo", tarjeta: "Tarjeta", transferencia: "Transferencia / Deuna", payphone: "Payphone", otro: "Otro", "": "Sin cobrar" };
+const precio = p => PICO.precioHoy(p.nombre, p.precio); // con la promoción de tacos si toca hoy
 const donde = v => v.tipo === "llevar" ? "Para llevar" : v.tipo === "domicilio" ? "Domicilio" : "Mesa " + (v.mesa || "?");
 
 let msgT;
@@ -25,6 +26,7 @@ function falla(e) {
   const t = String(e && (e.message || e.details) || e);
   if (/sin_caja/.test(t)) { CAJA = null; pintarCaja(); return pedirCaja(); }
   if (/ya_cobrada/.test(t)) return msg("Esa comanda ya estaba cobrada.", true);
+  if (/Could not find the function|PGRST202/.test(t)) return msg("Falta correr el archivo puesta-a-punto.sql en Supabase.", true);
   if (/mesa_ocupada/.test(t)) return msg(t.replace(/^.*mesa_ocupada:\s*/, "") + ". Elige otra hora u otra mesa.", true);
   if (/duplicate|ya existe/i.test(t)) return msg("Ya existe uno con ese nombre.", true);
   if (/Failed to fetch|NetworkError/i.test(t)) return msg("Sin conexión. Revisa el internet e intenta otra vez.", true);
@@ -44,7 +46,7 @@ function beep() {
 // ---------- estado ----------
 let DB, YO, PRODS = [], INS = [], RECS = [], CAJA = null, POR = [], HOY = [], EMPS = [], tab = "comandas";
 const CATS_G = ["Compras de insumos", "Sueldos y personal", "IESS", "Arriendo", "Luz, agua e internet", "Gas", "Mantenimiento", "Publicidad", "Delivery y comisiones", "Impuestos (SRI)", "Otros"];
-const MET_G = { efectivo: "Efectivo", transferencia: "Transferencia", tarjeta: "Tarjeta", otro: "Otro" };
+const MET_G = { efectivo: "Efectivo", transferencia: "Transferencia / Deuna", tarjeta: "Tarjeta", otro: "Otro" };
 const FREC = { mensual: "Mensual", quincenal: "Quincenal", semanal: "Semanal", diario: "Por día" };
 const visto = new Set(); let primera = true;
 const esAdmin = () => YO && YO.rol === "admin";
@@ -52,11 +54,15 @@ const esAdmin = () => YO && YO.rol === "admin";
 // ---------- arranque ----------
 async function init() {
   const c = window.PICO_CONFIG || {};
-  const demo = /[?&]demo\b/.test(location.search) || !c.supabaseUrl || !window.supabase;
-  if (demo) { DB = Demo(); return arrancar(); }
+  if (/[?&]demo\b/.test(location.search) || !c.supabaseUrl) { DB = Demo(); return arrancar(); }
+  if (!window.supabase) return sinInternet(); // nunca pasar a modo prueba solo: se perderían ventas
   const sb = window.supabase.createClient(c.supabaseUrl, c.supabaseAnonKey);
   DB = Supa(sb);
   if (await DB.sesion()) arrancar(); else login();
+}
+function sinInternet() {
+  aviso("No hay conexión", "Revisa el internet. La página vuelve a intentar sola en unos segundos.");
+  $("#avsal").hidden = true; setTimeout(() => location.reload(), 8000);
 }
 function login() {
   $("#app").hidden = true; $("#aviso").hidden = true; $("#login").hidden = false; $("#em").focus();
@@ -77,6 +83,7 @@ async function arrancar() {
   $("#login").hidden = true;
   try { YO = await DB.yo(); }
   catch (e) {
+    if (e.message === "sin_red") return sinInternet();
     if (e.message === "sin_permiso") return aviso("Tu usuario no tiene acceso", "Pídele al dueño que te agregue al personal del sistema.");
     return aviso("Falta preparar la base de datos", 'Corre el archivo <b>sistema.sql</b> en Supabase (SQL Editor &gt; New query &gt; pegar &gt; Run) y vuelve a abrir esta página.<br><br>Mientras tanto puedes <a href="?demo">probar el sistema en modo prueba</a>.');
   }
@@ -90,15 +97,22 @@ async function arrancar() {
   contarReservas();
   DB.alCambiar(refrescar);
 }
+// ¿Hay algo a medio escribir en esta pestaña? Entonces no se redibuja (se borraría lo escrito).
+function escribiendo() {
+  const el = $("#v-" + tab); if (dlg.open) return true;
+  return el.contains(document.activeElement) && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)
+    || [...el.querySelectorAll("input:not(#fIns)")].some(i => i.type !== "checkbox" && i.value !== i.defaultValue);
+}
 async function refrescar() {
   try {
     CAJA = await DB.cajaAbierta(); pintarCaja();
-    await cargarCola();
+    await cargarCola(true);
     await contarReservas();
-    if (tab === "reservas" && !dlg.open) vReservas();
-    if (tab === "caja" && !dlg.open) vCaja();
-    if (tab === "inventario" && !dlg.open) { INS = await DB.insumos(); vInventario(); }
-  } catch (e) { console.error(e); }
+    if (tab === "reservas" && !escribiendo()) await vReservas();
+    if (tab === "caja" && !escribiendo()) await vCaja();
+    if (tab === "inventario" && !escribiendo()) { const n = await DB.insumos(); if (!escribiendo()) { INS = n; vInventario(); } }
+    $("#sinRed").hidden = true;
+  } catch (e) { console.error(e); $("#sinRed").hidden = false; }
 }
 function pintarCaja() {
   const p = $("#cajaPill");
@@ -151,7 +165,7 @@ function pintarCats() {
 function pintarProds() {
   const q = $("#buscar").value.trim().toLowerCase();
   const ps = PRODS.filter(p => p.activo && (q ? p.nombre.toLowerCase().includes(q) : p.categoria === cat));
-  $("#prods").innerHTML = `<div class="grid">${ps.map(p => `<button class="prod" data-p="${p.id}"><b>${esc(p.nombre)}</b><span>${$$(p.precio)}</span></button>`).join("") || '<p class="muted">No hay platos.</p>'}</div>`;
+  $("#prods").innerHTML = `<div class="grid">${ps.map(p => `<button class="prod" data-p="${p.id}"><b>${esc(p.nombre)}</b><span>${$$(precio(p))}</span></button>`).join("") || '<p class="muted">No hay platos.</p>'}</div>`;
 }
 $("#cats").addEventListener("click", e => { const b = e.target.closest("[data-cat]"); if (!b) return; cat = b.dataset.cat; $("#buscar").value = ""; pintarCats(); });
 $("#buscar").addEventListener("input", pintarProds);
@@ -162,14 +176,14 @@ $("#prods").addEventListener("click", e => {
   if (!ops.length) return agregar(p, "", "");
   const w = ventana(`<form><h2>${esc(p.nombre)}</h2><div class="opts" id="ops">${ops.map((o, i) => `<button type="button" data-o="${esc(o)}" aria-pressed="${i === 0}">${esc(o)}</button>`).join("")}</div>
     <label>Nota para la cocina <small>(opcional)</small><input id="nt" maxlength="80" placeholder="sin cebolla, salsa aparte…"></label>
-    <button class="btn y">Agregar · ${$$(p.precio)}</button></form>`);
+    <button class="btn y">Agregar · ${$$(precio(p))}</button></form>`);
   let o = ops[0];
   w.querySelector("#ops").addEventListener("click", ev => { const x = ev.target.closest("[data-o]"); if (!x) return; o = x.dataset.o; w.querySelectorAll("[data-o]").forEach(y => y.setAttribute("aria-pressed", y === x)); });
   w.querySelector("form").addEventListener("submit", ev => { ev.preventDefault(); agregar(p, o, w.querySelector("#nt").value.trim()); cerrar(); });
 });
 function agregar(p, o, nt) {
   const l = cart.find(c => c.n === p.nombre && c.o === o && c.nt === nt);
-  if (l) l.q++; else cart.push({ n: p.nombre, o, nt, q: 1, p: +p.precio });
+  if (l) l.q++; else cart.push({ n: p.nombre, o, nt, q: 1, p: precio(p) });
   pintarCart();
 }
 function pintarCart() {
@@ -226,25 +240,37 @@ $("#enviar").addEventListener("click", () => enviar(false));
 $("#enviarCobrar").addEventListener("click", () => enviar(true));
 
 // ---- cola ----
+const totalDe = vs => r2(vs.reduce((s, v) => s + +v.total, 0));
 function itemsHtml(items) {
   return `<ul>${(items || []).map(it => `<li>${it.q}× ${esc(it.n)}${it.o ? ` <span class="muted">(${esc(it.o)})</span>` : ""}${it.nt ? ` <b style="color:var(--red)">· ${esc(it.nt)}</b>` : ""}</li>`).join("")}</ul>`;
 }
+// Teléfono, dirección y hora de los pedidos para llevar o a domicilio
+function entrega(v) {
+  if (!v.telefono && !v.direccion && !v.hora) return "";
+  const d = PICO.direccion(v.direccion);
+  return `<div style="font-size:13px;margin-top:2px">${v.telefono ? `<a href="tel:${esc(String(v.telefono).replace(/[^0-9+]/g, ""))}">${esc(v.telefono)}</a>` : ""}${v.hora ? " · " + esc(v.hora) : ""}${d.texto ? `<div>${esc(d.texto)}</div>` : ""}${d.mapa ? `<a href="${esc(d.mapa)}" target="_blank" rel="noopener">Ver mapa</a>` : ""}</div>`;
+}
+// Comandas sin cobrar de la misma mesa, para cobrarlas juntas
+const deMesa = v => v.tipo === "mesa" && v.mesa ? POR.filter(x => x.tipo === "mesa" && x.mesa === v.mesa) : [v];
 function tarjeta(v, cobrada) {
+  const juntas = cobrada ? [] : deMesa(v);
   const web = v.origen !== "local";
   return `<div class="tk${web ? " web" : ""}${!cobrada && !primera && !visto.has(v.id) ? " fresh" : ""}">
     <div class="h"><span class="m">${esc(donde(v))}</span><span class="pill ${esc(v.origen)}">${esc(ORIGEN[v.origen] || v.origen)}</span>
       ${v.anulada ? '<span class="pill bad">Anulada</span>' : `<span class="pill ${esc(v.estado)}">${esc(v.estado)}</span>`}</div>
     <div class="muted" style="font-size:13px">${v.nombre ? esc(v.nombre) + " · " : ""}${cobrada ? hora(v.pagado_en || v.creado) + " · " + esc(METODO[v.metodo] || v.metodo) : hace(v.creado)}</div>
-    ${itemsHtml(v.items)}
+    ${entrega(v)}${itemsHtml(v.items)}
     <div class="ft"><span class="t">${$$(v.total)}</span>
       ${!cobrada ? `<button class="btn g s" data-cobrar="${esc(v.id)}">Cobrar</button>` : ""}
+      ${juntas.length > 1 ? `<button class="btn g s" data-mesa="${esc(v.id)}">Toda la mesa · ${$$(totalDe(juntas))}</button>` : ""}
+      ${!cobrada && v.tipo === "domicilio" ? `<button class="btn o s" data-envio="${esc(v.id)}">Envío</button>` : ""}
       <button class="btn o s" data-tk="${esc(v.id)}">Ticket</button>
       ${!v.anulada && (!cobrada || esAdmin()) ? `<button class="btn o s" data-anular="${esc(v.id)}">Anular</button>` : ""}</div>
   </div>`;
 }
-async function cargarCola() {
+async function cargarCola(avisar) {
   let por, hoy;
-  try { [por, hoy] = await Promise.all([DB.porCobrar(), DB.ventasDesde(hoy0())]); } catch (e) { return console.error(e); }
+  try { [por, hoy] = await Promise.all([DB.porCobrar(), DB.ventasDesde(hoy0())]); } catch (e) { if (avisar) throw e; return console.error(e); }
   const nuevas = por.filter(v => !visto.has(v.id) && v.origen !== "local");
   if (!primera && nuevas.length) beep();
   POR = por; HOY = hoy.filter(v => v.pagado || v.anulada);
@@ -258,20 +284,34 @@ async function cargarCola() {
   primera = false;
 }
 document.addEventListener("click", e => {
-  const t = e.target.closest("[data-cobrar],[data-tk],[data-anular]"); if (!t) return;
-  const id = t.dataset.cobrar || t.dataset.tk || t.dataset.anular;
+  const t = e.target.closest("[data-cobrar],[data-mesa],[data-envio],[data-tk],[data-anular]"); if (!t) return;
+  const id = t.dataset.cobrar || t.dataset.mesa || t.dataset.envio || t.dataset.tk || t.dataset.anular;
   const v = POR.find(x => x.id === id) || HOY.find(x => x.id === id) || (window.__ventas || []).find(x => x.id === id);
   if (!v) return;
   if (t.dataset.cobrar) cobrar(v);
+  else if (t.dataset.mesa) { const vs = deMesa(v); cobrar({ ...v, ids: vs.map(x => x.id), total: totalDe(vs), items: vs.flatMap(x => x.items || []), nombre: vs.map(x => x.nombre).find(Boolean) || "" }); }
+  else if (t.dataset.envio) ponerEnvio(v);
   else if (t.dataset.tk) imprimirTicket(v);
   else anular(v);
 });
+
+function ponerEnvio(v) {
+  const ya = (v.items || []).find(i => i.n === "Envío");
+  const w = ventana(`<form><h2>Envío · ${esc(v.nombre || "Domicilio")}</h2><p class="muted" style="margin:0">Se suma a la cuenta de este pedido. Pon 0 para quitarlo.</p>
+    <label>Costo del envío<input id="env" inputmode="decimal" required value="${ya ? esc(ya.p) : ""}" placeholder="2,00"></label><button class="btn y">Guardar</button></form>`);
+  w.querySelector("#env").focus();
+  w.querySelector("form").addEventListener("submit", async e => {
+    e.preventDefault(); const m = num(w.querySelector("#env").value);
+    if (isNaN(m) || m < 0 || m > 100) return msg("Escribe el costo en dólares.", true);
+    try { await DB.envio(v.id, r2(m)); cerrar(); msg("Envío guardado."); await cargarCola(); } catch (x) { falla(x); }
+  });
+}
 
 // ---- cobro ----
 function cobrar(v) {
   if (!CAJA) return pedirCaja(() => cobrar(v));
   const w = ventana(`<form>
-    <h2>Cobrar · ${esc(donde(v))}</h2>
+    <h2>Cobrar · ${esc(donde(v))}${v.ids ? ` · ${v.ids.length} comandas` : ""}</h2>
     <div class="big">${$$(v.total)}</div>
     <div class="row muted" style="justify-content:center;font-size:13px">Subtotal ${$$(sinIva(v.total))} · IVA 15% ${$$(v.total - sinIva(v.total))}</div>
     <div class="opts" id="met">${["efectivo", "tarjeta", "transferencia", "otro"].map((m, i) => `<button type="button" data-m="${m}" aria-pressed="${i === 0}">${METODO[m]}</button>`).join("")}</div>
@@ -313,7 +353,8 @@ function cobrar(v) {
     }
     const b = w.querySelector("#ok"); b.disabled = true;
     try {
-      const pagada = await DB.cobrar(v.id, { metodo: met, recibido, cliente });
+      const pagada = v.ids ? { ...v, pagado: true, pagado_en: new Date().toISOString(), metodo: met, recibido, cliente } : await DB.cobrar(v.id, { metodo: met, recibido, cliente });
+      if (v.ids) await DB.cobrarMesa(v.ids, { metodo: met, recibido, cliente });
       const imp = w.querySelector("#imp").checked;
       cerrar(); msg("Cobrado " + $$(v.total) + (met === "efectivo" && recibido > v.total ? " · cambio " + $$(recibido - v.total) : ""));
       await cargarCola();
@@ -338,7 +379,8 @@ function anular(v) {
 function imprimirTicket(v) {
   const t = +v.total, c = v.cliente || {};
   $("#ticket").innerHTML = `<h4>EL PICO DE GALLO</h4><div class="c">Taquería</div><hr>
-    <div>${fechaHora(v.pagado_en || v.creado)}</div><div>${esc(donde(v))}${v.nombre ? " · " + esc(v.nombre) : ""}</div><div>Comanda ${esc(String(v.id).slice(0, 8).toUpperCase())}</div><hr>
+    <div>${fechaHora(v.pagado_en || v.creado)}</div><div>${esc(donde(v))}${v.nombre ? " · " + esc(v.nombre) : ""}</div><div>Comanda ${esc((v.ids || [v.id]).map(i => String(i).slice(0, 8).toUpperCase()).join(", "))}</div>
+    ${v.telefono ? `<div>Tel: ${esc(v.telefono)}</div>` : ""}${v.direccion ? `<div>Entregar en: ${esc(PICO.direccion(v.direccion).texto)}</div>` : ""}${v.hora ? `<div>Hora: ${esc(v.hora)}</div>` : ""}<hr>
     <table>${(v.items || []).map(it => `<tr><td>${it.q} ${esc(it.n)}${it.o ? " (" + esc(it.o) + ")" : ""}</td><td style="text-align:right">${it.p != null ? $$(it.p * it.q) : ""}</td></tr>`).join("")}</table><hr>
     <table><tr><td>Subtotal</td><td style="text-align:right">${$$(sinIva(t))}</td></tr><tr><td>IVA 15%</td><td style="text-align:right">${$$(t - sinIva(t))}</td></tr>
     <tr><td><b>TOTAL</b></td><td style="text-align:right"><b>${$$(t)}</b></td></tr>
@@ -546,7 +588,7 @@ $("#v-inventario").addEventListener("click", async e => {
         const tot = r2(isNaN(ct) ? m.costo_unit * c : ct);
         if (!(tot > 0)) return msg("Para anotarlo en Gastos escribe el costo.", true);
         const egC = w.querySelector("#egC");
-        m.gasto = { fecha: dia(new Date()), categoria: "Compras de insumos", concepto: `${i.nombre} · ${cant(c)} ${i.unidad}${nota ? " · " + nota : ""}`.slice(0, 120), monto: tot, metodo: w.querySelector("#egM").value, proveedor: i.proveedor || "", caja_id: egC && egC.checked && CAJA ? CAJA.id : null };
+        m.gasto = { fecha: dia(new Date()), categoria: "Compras de insumos", concepto: `${i.nombre} · ${cant(c)} ${i.unidad}${nota ? " · " + nota : ""}`.slice(0, 120), monto: tot, metodo: w.querySelector("#egM").value, proveedor: i.proveedor || "", caja_id: egC && egC.checked && CAJA && w.querySelector("#egM").value === "efectivo" ? CAJA.id : null };
       }
     } else if (a === "merma") m = { insumo_id: i.id, tipo: "merma", cantidad: -c, nota };
     else { const df = Math.round((c - i.stock) * 1000) / 1000; if (!df) { cerrar(); return msg("Coincide, no hay nada que ajustar."); } m = { insumo_id: i.id, tipo: "ajuste", cantidad: df, nota: nota || "Conteo físico" }; }
@@ -594,7 +636,7 @@ function vMenu() {
   const el = $("#v-menu");
   const cats = [...new Set(PRODS.map(p => p.categoria))];
   el.innerHTML = `<div class="row" style="margin-bottom:12px"><h2 class="grow">Menú y recetas</h2><button class="btn y" id="nuevoP">+ Nuevo plato</button></div>
-    <p class="muted" style="margin-top:0">La receta dice qué insumos lleva cada plato; con eso se descuenta el inventario y se calcula el costo. Los precios de aquí son los del punto de venta: el menú de la web todavía tiene sus propios precios.</p>
+    <p class="muted" style="margin-top:0">La receta dice qué insumos lleva cada plato; con eso se descuenta el inventario y se calcula el costo. Si cambias un precio o desmarcas "Se vende" (por ejemplo, cuando algo se agota), el menú QR, la app y la página web lo muestran solos en unos minutos. Un plato nuevo solo sale en Comandas.</p>
     ${cats.map(c => `<div class="card scroll" style="margin-bottom:12px"><h3>${esc(c)}</h3><table><tr><th>Plato</th><th class="n">Precio</th><th class="n">Costo</th><th class="n">Margen</th><th></th></tr>
       ${PRODS.filter(p => p.categoria === c).map(p => { const co = costoPlato(p), base = sinIva(p.precio), m = co == null ? null : (base - co) / base;
         return `<tr style="${p.activo ? "" : "opacity:.5"}"><td><b>${esc(p.nombre)}</b>${p.activo ? "" : ' <span class="pill">oculto</span>'}${(p.opciones || []).length ? `<div class="muted" style="font-size:12px">${p.opciones.length} opciones</div>` : ""}</td>
@@ -685,7 +727,7 @@ function rangoFechas() {
 const barras = (obj, fmt) => { const es = Object.entries(obj).sort((a, b) => b[1] - a[1]); const mx = Math.max(1, ...es.map(e => e[1])); return es.map(([k, v]) => `<div class="bar"><span title="${esc(k)}">${esc(k)}</span><i style="width:${Math.max(1, v / mx * 100) * 0.6}%"></i><em>${fmt(v)}</em></div>`).join("") || '<p class="muted">Sin datos.</p>'; };
 const csvN = v => (Math.round(v * 100) / 100).toFixed(2).replace(".", ",");
 function bajar(nombre, filas) {
-  const txt = "﻿" + filas.map(f => f.map(c => { const s = String(c ?? ""); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(";")).join("\r\n");
+  const txt = "﻿" + filas.map(f => f.map(c => { let s = String(c ?? ""); if (/^[=+\-@\t]/.test(s) && !/^-?[\d,.]+$/.test(s)) s = "'" + s; /* que Excel no lo tome como fórmula */ return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(";")).join("\r\n");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "text/csv;charset=utf-8" })); a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
 }
 async function vReportes() {
@@ -1020,7 +1062,7 @@ function editarReserva(r) {
     <div class="row"><label class="grow">Fecha<input id="rf" type="date" required value="${esc(r.fecha)}"></label>
       <label class="grow">Hora<input id="rh" type="time" required value="${esc(r.hora)}"></label>
       <label class="grow">Personas<input id="rp" type="number" min="1" max="40" required value="${+r.personas || 2}"></label></div>
-    <div class="row"><label class="grow">Mesa <small>(opcional)</small><input id="rm" maxlength="30" value="${esc(r.mesa)}" placeholder="ej. Mesa 7"></label>
+    <div class="row"><label class="grow">Mesa <small>(opcional)</small><input id="rm" list="mesasL" maxlength="30" value="${esc(r.mesa)}" placeholder="ej. Mesa 7"></label>
       <label class="grow">Ocasión<select id="ro">${OCAS.map(o => `<option ${o === r.ocasion ? "selected" : ""}>${o}</option>`).join("")}</select></label></div>
     <label>Nota <small>(opcional)</small><input id="rno" maxlength="200" value="${esc(r.nota)}"></label>
     <button class="btn y">Guardar</button></form>`);
@@ -1028,11 +1070,13 @@ function editarReserva(r) {
   w.querySelector("form").addEventListener("submit", async ev => {
     ev.preventDefault();
     const d = { id: r.id, nombre: w.querySelector("#rn").value.trim(), telefono: w.querySelector("#rt").value.trim(), fecha: w.querySelector("#rf").value, hora: w.querySelector("#rh").value.slice(0, 5),
-      personas: Math.max(1, Math.min(40, parseInt(w.querySelector("#rp").value, 10) || 2)), mesa: w.querySelector("#rm").value.trim(), ocasion: w.querySelector("#ro").value, nota: w.querySelector("#rno").value.trim() };
+      personas: Math.max(1, Math.min(40, parseInt(w.querySelector("#rp").value, 10) || 2)), mesa: w.querySelector("#rm").value.trim().replace(/^(mesa\s*)?0*(\d{1,3})$/i, "Mesa $2"), ocasion: w.querySelector("#ro").value, nota: w.querySelector("#rno").value.trim() };
     if (!d.nombre || d.telefono.replace(/\D/g, "").length < 6) return msg("Pon el nombre y un teléfono.", true);
     try { await DB.guardarReserva(d); cerrar(); msg("Reserva guardada."); await contarReservas(); vReservas(); } catch (x) { falla(x); }
   });
 }
+
+$("#mesasL").innerHTML = Array.from({ length: 20 }, (_, i) => `<option value="Mesa ${i + 1}">`).join("") + '<option value="La Barra (bancos)"><option value="Mesa que esté libre">';
 
 // ---------- modo prueba ----------
 $("#dWeb").addEventListener("click", () => { DB.simularWeb(); });

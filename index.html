@@ -302,7 +302,8 @@ html:has(#ficha[open]){overflow:hidden}
 </g></symbol></defs></svg>
 
 <script src="cocina/config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="lib/supabase.min.js"></script>
+<script src="lib/comun.js"></script>
 <script>
 (function(){
 "use strict";
@@ -313,6 +314,11 @@ function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cl
 function money(n){return "$"+n.toFixed(2).replace(".",",")}
 function toast(t){var x=$("#toast");x.textContent=t;x.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(function(){x.hidden=true},2600)}
 var cart=[],pedidos=[],enviando=false;
+/* si se recarga la página, el pedido y su avance siguen ahí (3 horas) */
+var GUARDA="pico_qr",VIDA=3*36e5;
+function guardar(){try{localStorage.setItem(GUARDA,JSON.stringify({t:Date.now(),cart:cart,pedidos:pedidos}))}catch(e){}}
+function recordar(){try{var g=JSON.parse(localStorage.getItem(GUARDA)||"null");if(!g||Date.now()-g.t>VIDA)return;
+  cart=g.cart.filter(function(c){return PLATOS[c.n]});pedidos=g.pedidos.filter(function(p){return Date.now()-p.t<VIDA})}catch(e){}}
 
 /* ---------- MENU ---------- */
 var SABORES=["Cochinita","Tinga de res","Tinga de pollo","Chicharrón","Bistec","Campechano","Chorizo","Al pastor","Tripa","Vegetariana"];
@@ -369,11 +375,15 @@ var MENU=[
   {n:"Guacamole",p:1.00},{n:"Frijol refrito",p:1.00},{n:"Jalapeños encurtidos",p:1.00},{n:"Orden de 3 tortillas",p:1.00}
  ]}
 ];
-/* Miércoles: cada taco a $1,25 todo el día, según el día en Quito (UTC-5). El precio cambia solo. */
-function esMiercoles(){return new Date(Date.now()-5*36e5).getUTCDay()===3}
+/* Promoción de tacos (miércoles, y viernes desde las 5 PM): el precio cambia solo. Las reglas están en lib/comun.js */
 var PLATOS={};
-MENU.forEach(function(c){c.items.forEach(function(it){PLATOS[it.n]=it;var n={"Orden de 3 tacos":3,"Orden de 5 tacos":5}[it.n],normal=it.p;if(!n)return;
-  Object.defineProperty(it,"p",{get:function(){return esMiercoles()?n*1.25:normal}});Object.defineProperty(it,"antes",{get:function(){return esMiercoles()?normal:0}})})});
+MENU.forEach(function(c){c.items.forEach(function(it){PLATOS[it.n]=it;it.base=it.p;
+  Object.defineProperty(it,"p",{get:function(){return PICO.precioHoy(it.n,it.base)}});Object.defineProperty(it,"antes",{get:function(){return it.p<it.base?it.base:0}})})});
+/* precios y agotados del sistema */
+function cartaViva(){PICO.carta(sb,function(m){var cambio=false;Object.keys(PLATOS).forEach(function(n){var x=m[n.toLowerCase()],it=PLATOS[n];if(!x)return;
+  if(it.base!==x.precio||!!it.agotado===x.activo){cambio=true;it.base=x.precio;it.agotado=!x.activo}});if(!cambio)return;
+  var fuera=cart.filter(function(c){return PLATOS[c.n]&&PLATOS[c.n].agotado});if(fuera.length){cart=cart.filter(function(c){return fuera.indexOf(c)<0});toast("Se agotó: "+fuera.map(function(c){return c.n}).join(", "))}
+  renderMenu();renderCart()})}
 /* fotos de la carta impresa */
 var FOTOS={"Molcajete de guacamole con chicharrón":"guacamole","Sopa Azteca":"sopa-azteca","Orden de 3 tacos":"tacos-orden","Tacos de picaña":"tacos-picana","Tacos de birria":"birria","Tostadas":"tostadas","Quesadilla":"quesadilla","Pozole rojo":"pozole","Chilaquiles":"chilaquiles","Burrito (500 g)":"burrito","Alambre":"alambre","Bandeja completa":"tacos-plato"},
 /* fotos recortadas en un borde: se apoyan en ese lado */
@@ -425,13 +435,13 @@ function renderMenu(){
   var q=norm($("#q").value.trim()),root=$("#menu"),any=false;root.textContent="";if(vista)vista.disconnect();
   vista="IntersectionObserver" in window?new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting)marcar(e.target.dataset.cat)})},{rootMargin:"-28% 0px -71% 0px"}):null;
   secs.querySelector("button").querySelectorAll("small").forEach(function(x){x.remove()});
-  if(esMiercoles())secs.querySelector("button").appendChild(el("small",null,"$1,25"));
+  if(PICO.promoTacos())secs.querySelector("button").appendChild(el("small",null,"$1,25"));
   SECS.forEach(function(sec){
-    var c=MENU.find(function(x){return x.id===sec[0]}),items=c.items.filter(function(it){return !q||norm(it.n+" "+(it.d||"")+" "+(it.opt||[]).join(" ")).indexOf(q)>=0});
+    var c=MENU.find(function(x){return x.id===sec[0]}),items=c.items.filter(function(it){return !it.agotado&&(!q||norm(it.n+" "+(it.d||"")+" "+(it.opt||[]).join(" ")).indexOf(q)>=0)});
     if(!items.length)return;any=true;
     var s=el("div","cat c-"+c.id+" "+(FONDO[c.id]||""));s.dataset.cat=c.id;s.appendChild(el("h3",null,c.name));
     if(c.sub)s.appendChild(el("p","sub",c.sub));
-    if(c.id==="tacos"&&esMiercoles())s.appendChild(el("p","mier","Hoy es miércoles: cada taco a $1,25"));
+    if(c.id==="tacos"&&PICO.promoTacos())s.appendChild(el("p","mier",PICO.textoPromo()));
     /* primero los platos con foto */
     [true,false].forEach(function(con){var l=items.filter(function(it){return !!(FOTOS[it.n]||it.n==="Michelada")===con});if(!l.length)return;
       var g=el("div","platos");l.forEach(function(it){g.appendChild(plato(it,FONDO[c.id]))});s.appendChild(g)});
@@ -466,7 +476,7 @@ renderMenu();
 var PICO_LINES=["¡Ese mero! Te va a encantar.","Con una michelada queda de lujo.","Pídelo con extra guacamole, compadre.","Uno más y nos vamos…"];
 $("#antojo").onclick=function(){
   var food=MENU.filter(function(c){return ["entradas","tacos","garnachas","mero","especial","esquites"].indexOf(c.id)>=0});
-  var c=food[Math.floor(Math.random()*food.length)],it=c.items[Math.floor(Math.random()*c.items.length)];
+  var c=food[Math.floor(Math.random()*food.length)],l=c.items.filter(function(x){return !x.agotado}),it=l[Math.floor(Math.random()*l.length)]||c.items[0];
   abrirFicha(it,FONDO[c.id]||"verde",PICO_LINES[Math.floor(Math.random()*PICO_LINES.length)]);
 };
 
@@ -485,7 +495,7 @@ function addToCart(it,opt,n,nt){
   aviso();renderCart();toast((it.c||it.n)+(opt?" ("+opt+")":"")+" agregado");
 }
 function preciosAlDia(){cart.forEach(function(c){c.p=PLATOS[c.n].p})}
-var eraMiercoles=esMiercoles();setInterval(function(){if(eraMiercoles!==esMiercoles()){eraMiercoles=esMiercoles();renderMenu();renderCart()}},60000);
+var eraPromo=PICO.promoTacos();setInterval(function(){if(eraPromo!==PICO.promoTacos()){eraPromo=PICO.promoTacos();renderMenu();renderCart()}},60000);
 function total(){return Math.round(cart.reduce(function(s,c){return s+c.p*c.q},0)*100)/100}
 function donPico(t){var d=el("div","dp");d.innerHTML='<svg viewBox="0 0 200 240" aria-hidden="true"><use href="#pico"/></svg>';d.appendChild(el("div",null,t));return d}
 function renderCart(){
@@ -501,7 +511,7 @@ function renderCart(){
     q.appendChild(m);q.appendChild(el("b",null,String(c.q)));q.appendChild(p);
     r.appendChild(l);r.appendChild(q);box.appendChild(r);
   });
-  $("#cartPie").hidden=!cart.length;$("#cartTotal").textContent=money(total());$("#cartCount").textContent=cnt;contarPlatos();
+  $("#cartPie").hidden=!cart.length;$("#cartTotal").textContent=money(total());$("#cartCount").textContent=cnt;contarPlatos();guardar();
 }
 function openCart(o){$("#drawer").classList.toggle("open",o);$("#drawer").inert=!o;$("#scrim").hidden=!o;$("#toast").hidden=true;if(o)$("#drawer").scrollTop=0;$(o?"#closeCart":"#openCart").focus({preventScroll:true})}
 $("#openCart").onclick=function(){openCart(true)};$("#closeCart").onclick=$("#scrim").onclick=function(){openCart(false)};
@@ -518,30 +528,31 @@ $("#send").onclick=async function(){
   var row={mesa:mesa,nombre:$("#nm").value.trim().slice(0,40),items:cart.map(function(c){return{n:c.n,o:c.o||"",nt:c.nt||"",q:c.q,p:c.p}}),total:total(),estado:"nuevo"};
   try{
     if(!sb)throw new Error("sin conexión");
-    var r=await sb.from("pedidos").insert(row).select("id").single();if(r.error)throw r.error;
-    var p={id:r.data.id,mesa:row.mesa,items:row.items,estado:"nuevo"};pedidos.unshift(p);cart.length=0;seguir(p);renderSeguir();$("#drawer").scrollTop=0;
+    var p={id:await PICO.mandarPedido(sb,row),t:Date.now(),mesa:row.mesa,items:row.items,estado:"nuevo"};pedidos.unshift(p);cart.length=0;seguir(p);renderSeguir();$("#drawer").scrollTop=0;
   }catch(e){aviso("No logramos conectar con la cocina. Revisa tu internet e intenta otra vez, o avísale al mesero.")}
   enviando=false;b.disabled=false;b.textContent="Enviar pedido a la cocina";renderCart();
 };
-var ST=["nuevo","preparando","listo","entregado"];
+var ST=["nuevo","preparando","listo","entregado","cancelado"];
 function seguir(p){
-  function llega(e){if(ST.indexOf(e)<0||e===p.estado)return;p.estado=e;renderSeguir();if(e==="listo")toast("¡Tu pedido está listo!");if(e==="entregado"){clearInterval(poll);sb.removeChannel(ch)}}
+  function llega(e){if(ST.indexOf(e)<0||e===p.estado)return;p.estado=e;guardar();renderSeguir();if(e==="listo")toast("¡Tu pedido está listo!");if(e==="entregado"||e==="cancelado"){clearInterval(poll);sb.removeChannel(ch)}}
   var ch=sb.channel("pedido-"+p.id).on("postgres_changes",{event:"UPDATE",schema:"public",table:"pedidos",filter:"id=eq."+p.id},function(x){llega(String(x.new.estado))}).subscribe();
-  var poll=setInterval(async function(){var r=await sb.from("pedidos").select("estado").eq("id",p.id).maybeSingle();if(r.data)llega(String(r.data.estado))},20000);
+  async function ver(){var r=await sb.from("pedidos").select("estado").eq("id",p.id).maybeSingle();if(r.data)llega(String(r.data.estado))}
+  var poll=setInterval(ver,20000);ver();
 }
 function renderSeguir(){
   var box=$("#seguir");box.textContent="";
   pedidos.forEach(function(p){
     var i=ST.indexOf(p.estado),s=el("section","seguir"),ol=el("ol");
     s.appendChild(el("h4",null,"Pedido de la mesa "+p.mesa));
-    s.appendChild(donPico(["¡Ya llegó tu pedido a la cocina, compa!","¡Ándale! Ya te lo están preparando.","¡Listo! Ahorita te lo llevan.","¡Buen provecho!"][i]));
-    ["Pedido recibido","Preparando","Listo, va a tu mesa"].forEach(function(t,j){var ok=j<i||i===3,li=el("li",ok?"ok":j===i?"now":"");li.appendChild(el("i",null,ok?"✓":String(j+1)));li.appendChild(el("span",null,t));ol.appendChild(li)});
+    s.appendChild(donPico(["¡Ya llegó tu pedido a la cocina, compa!","¡Ándale! Ya te lo están preparando.","¡Listo! Ahorita te lo llevan.","¡Buen provecho!","Este pedido se canceló. Pregúntale al mesero."][i]));
+    if(i<4)    ["Pedido recibido","Preparando","Listo, va a tu mesa"].forEach(function(t,j){var ok=j<i||i===3,li=el("li",ok?"ok":j===i?"now":"");li.appendChild(el("i",null,ok?"✓":String(j+1)));li.appendChild(el("span",null,t));ol.appendChild(li)});
     s.appendChild(ol);
     s.appendChild(el("p","aviso",p.items.map(function(c){return c.q+" × "+c.n+(c.o?" ("+c.o+")":"")}).join(", ")));
     box.appendChild(s);
   });
 }
-renderCart();
+recordar();renderCart();renderSeguir();if(sb)pedidos.forEach(function(p){if(p.estado!=="entregado"&&p.estado!=="cancelado")seguir(p)});
+cartaViva();setInterval(cartaViva,300000);
 })();
 </script>
 </body>
