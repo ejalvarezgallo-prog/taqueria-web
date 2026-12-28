@@ -134,6 +134,27 @@ dialog .x{position:absolute;right:10px;top:10px;border:0;background:#0000000d;bo
 .rec td{padding:4px}
 .rec input,.rec select{min-height:38px;padding:6px 8px}
 
+/* ---------- editar menú ---------- */
+.sub{max-width:520px;margin-bottom:14px}
+.pl{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.pl:last-child{border-bottom:0}
+.pl .t{flex:1}.pl .t b{display:block;line-height:1.25}.pl .t small{display:block;color:var(--soft)}
+.pl .pr{font-weight:700;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.pl .pr s{display:block;font-weight:400;font-size:12px;color:var(--soft)}
+.pl.no .t b,.pl.no .pr{opacity:.5}
+.sw{flex:none;border:0;background:none;padding:4px 0;min-height:44px;width:62px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;font-weight:700;color:var(--red);white-space:nowrap}
+.sw i{width:46px;height:26px;border-radius:999px;background:#cdbfa9;position:relative;transition:background .15s}
+.sw i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:transform .15s}
+.sw[aria-checked=true]{color:var(--ok)}
+.sw[aria-checked=true] i{background:var(--ok)}
+.sw[aria-checked=true] i::after{transform:translateX(20px)}
+.sw:focus-visible{outline:2px solid var(--brown);outline-offset:2px;border-radius:8px}
+.campo{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px}
+.campo small{font-weight:400;color:var(--soft)}
+.opts.dias{flex-wrap:nowrap;gap:4px}.opts.dias button{flex:1;padding:8px 0;min-height:42px;font-size:14px}
+.pp{display:flex;gap:6px;align-items:center}
+.pp input{width:92px;flex:none}
+
 /* ---------- login ---------- */
 .login{max-width:380px;margin:12vh auto;padding:0 16px}
 .login .card{display:flex;flex-direction:column;gap:12px}
@@ -195,7 +216,7 @@ dialog .x{position:absolute;right:10px;top:10px;border:0;background:#0000000d;bo
       <button data-tab="inventario">Inventario<span class="badge" id="nLow" hidden></span></button>
       <button data-tab="gastos" data-admin>Gastos</button>
       <button data-tab="personal" data-admin>Personal</button>
-      <button data-tab="menu" data-admin>Menú y recetas</button>
+      <button data-tab="menu" data-admin>Menú y promos</button>
       <button data-tab="reportes" data-admin>Reportes</button>
     </nav>
   </header>

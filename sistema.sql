@@ -472,7 +472,9 @@ end $$;
 
 
 -- ---------- 9. Menú inicial (el mismo de la web) ----------
-insert into public.productos (nombre, categoria, precio, opciones, orden) values
+-- Solo si el menú está vacío: así no regresan los platos que el dueño quitó.
+insert into public.productos (nombre, categoria, precio, opciones, orden)
+select v.nombre, v.categoria, v.precio, v.opciones::jsonb, v.orden from (values
  ('Tacos de birria','Especialidades',10,'[]',1),
  ('Bandeja completa','Especialidades',25,'[]',2),
  ('Tacos de picaña','Especialidades',10,'[]',3),
@@ -518,7 +520,8 @@ insert into public.productos (nombre, categoria, precio, opciones, orden) values
  ('Frijol refrito','Extras',1,'[]',71),
  ('Jalapeños encurtidos','Extras',1,'[]',72),
  ('Orden de 3 tortillas','Extras',1,'[]',73)
-on conflict (nombre) do nothing;
+) v(nombre, categoria, precio, opciones, orden)
+where not exists (select 1 from public.productos);
 
 -- Insumos de ejemplo: las bebidas embotelladas, que salen 1 a 1.
 -- Ponles el stock real con "Ajustar" o "Compra" en el sistema.
