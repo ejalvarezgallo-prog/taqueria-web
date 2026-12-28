@@ -52,18 +52,63 @@ h2{font-size:clamp(2.3rem,5.4vw,4.2rem)}
 .btn.s{border-color:currentColor}
 .btn.s:hover{background:rgba(44,19,11,.1)}
 
-/* PORTADA */
-.hero{position:relative;overflow:hidden;background:var(--maiz)}
-.hero::before{content:"";position:absolute;width:min(1000px,150vw);aspect-ratio:1;left:50%;bottom:-6%;transform:translateX(-50%);background:url(fotos/mandala.svg) center/contain no-repeat}
-.hero .wrap{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 40px;align-items:end;padding-top:clamp(18px,3.4vw,44px)}
-.hero h1{font-size:clamp(3.1rem,8.3vw,7.1rem);line-height:.9;color:var(--verde);letter-spacing:-.01em}
+/* PORTADA: los platos en grande, uno a la vez; el fondo cambia con cada uno */
+.hero{--fondo:var(--maiz);--letra:var(--tinta);--fuerte:var(--verde);position:relative;isolation:isolate;overflow:hidden;background:var(--fondo);color:var(--letra);transition:background-color .7s ease,color .5s;touch-action:pan-y}
+.hero.verde{--fondo:var(--verde);--letra:var(--papel);--fuerte:var(--maiz)}
+.hero.rojo{--fondo:var(--chile);--letra:var(--papel);--fuerte:var(--maiz)}
+.hero .wrap{position:relative;display:grid;grid-template:"t m" 1.15fr "d m" 1fr/minmax(0,5fr) minmax(0,7fr);gap:26px clamp(16px,3vw,48px);min-height:clamp(560px,calc(100svh - 73px),800px);padding-block:20px 50px}
+.hero h1{grid-area:t;position:relative;z-index:3;align-self:end;font-size:clamp(3rem,6.1vw,5.6rem);line-height:.92;color:var(--fuerte);letter-spacing:-.01em;transition:color .5s}
 .hero h1 span{display:block}
-.hero .datos{max-width:300px;padding-bottom:.5em}
-.hero .datos p{margin:0 0 14px;line-height:1.3}
-.hero .datos .btn{width:100%;justify-content:center;margin-top:10px}
+.hero .datos{grid-area:d;position:relative;z-index:3;align-self:start}
+.hero .datos p{margin:0 0 20px;line-height:1.4;font-size:1.12rem}
+.hero .datos .btn{margin:0 8px 10px 0}
+.hero .btn.p{transition:background-color .5s,color .5s}
+.hero:not(.maiz) .btn.p{background:var(--maiz);color:var(--tinta)}
+.hero:not(.maiz) .btn.p:hover{background:#ffcb52}
+.hero:not(.maiz) .btn.s:hover{background:rgba(255,248,230,.14)}
+.hero :focus-visible{outline-color:var(--fuerte)}
 .abierto{font-weight:700}
-.fila{position:relative;display:block;width:max(100%,820px);max-width:none;margin:clamp(6px,1vw,18px) 0 -3.4% 50%;transform:translateX(-50%)}
-@media (max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.hero h1{font-size:clamp(2.6rem,14.6vw,7rem)}.hero .datos{max-width:none}.fila{margin-top:22px}}
+.vver{grid-area:m;display:flex;flex-direction:column;min-height:0}
+.vmesa{position:relative;flex:1;min-height:0}
+.vplato{position:absolute;inset:5% 2% 2%;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);transition:transform .75s cubic-bezier(.2,.8,.25,1),opacity .45s}
+.vplato img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 26px 22px rgba(20,8,4,.42))}
+.vplato.ancho{inset:5% -6% 2% -10%}
+.vplato.der{transform:translateX(70%) rotate(16deg) scale(.7);opacity:0}
+.vplato.izq{transform:translateX(-70%) rotate(-16deg) scale(.7);opacity:0}
+/* nombre gigante detrás del plato */
+.vgig{position:absolute;z-index:-1;left:0;right:0;top:46%;transform:translateY(-50%);font-family:var(--f-display);font-size:clamp(8rem,27vw,25rem);line-height:.8;white-space:nowrap;text-align:center;opacity:.13;pointer-events:none;user-select:none}
+/* ingredientes sueltos */
+.ving{position:absolute;z-index:2;left:var(--x);top:var(--y);width:var(--t);transition:transform .8s cubic-bezier(.2,.8,.25,1),opacity .45s;transform:rotate(var(--r));pointer-events:none}
+.ving.atras{z-index:-1}
+.ving.fuera{transform:translate(var(--dx),var(--dy)) rotate(calc(var(--r) + 130deg)) scale(.5);opacity:0}
+.ving img{display:block;width:100%;height:auto;filter:drop-shadow(0 14px 12px rgba(20,8,4,.4))}
+.ving.atras img{filter:blur(3px)}
+.hero.viva .ving img{animation:flota 6s ease-in-out infinite alternate}
+.hero.viva .ving:nth-child(odd) img{animation-duration:7.5s;animation-direction:alternate-reverse}
+@keyframes flota{from{transform:translateY(-9px) rotate(-5deg)}to{transform:translateY(9px) rotate(6deg)}}
+/* nombre del plato y miniaturas */
+.vpie{position:relative;z-index:4;display:flex;flex-direction:column;align-items:center;gap:14px}
+.vnom{margin:0;font-family:var(--f-display);font-size:clamp(1.3rem,2vw,1.7rem);line-height:1.1;text-align:center}
+.vminis{display:flex;align-items:center;gap:14px}
+.vminis button{flex:none;border:0;cursor:pointer;border-radius:50%;padding:0}
+.vmini{width:66px;height:66px;background:rgba(255,248,230,.2);transition:transform .25s,background-color .25s}
+.hero.maiz .vmini{background:rgba(44,19,11,.14)}
+.vmini img{display:block;width:100%;height:100%;object-fit:contain;padding:8px}
+.vmini:hover{transform:translateY(-3px)}
+.hero .vmini.on{background:var(--papel);transform:scale(1.16)}
+.vfl{width:46px;height:46px;background:none;color:inherit;font-size:1.9rem;line-height:1;font-family:var(--f-display)}
+.vfl:hover{background:rgba(44,19,11,.12)}
+@media (max-width:860px){
+  .hero .wrap{grid-template:"t" auto "m" auto "d" auto/minmax(0,1fr);min-height:0;gap:8px;padding-block:18px 44px}
+  .hero h1{font-size:clamp(2.6rem,13.4vw,6rem)}
+  .vmesa{flex:none;height:clamp(230px,34svh,380px)}
+  .vplato.ancho{inset:4% -4% 2%}
+  .vgig{top:48%;font-size:40vw}
+  .vpie{gap:10px}.vmini{width:56px;height:56px}
+  .hero .datos{padding-top:18px}
+  .hero .datos p{font-size:1.05rem;margin-bottom:14px}
+  .hero .datos .btn{width:100%;justify-content:center;margin:0 0 10px}
+}
 @media (min-width:480px) and (max-width:860px){.hero .datos .btn{width:auto;margin-right:8px}}
 /* el mismo zigzag del sombrero del logo */
 .zig{position:relative;z-index:1;height:22px;margin-top:-22px;background:linear-gradient(135deg,transparent 50%,var(--verde) 50%) 0 0/22px 22px,linear-gradient(225deg,transparent 50%,var(--verde) 50%) 0 0/22px 22px}
@@ -233,65 +278,6 @@ form.f{display:grid;gap:10px;margin-top:10px}
   .agua h4{font-size:1.12rem}.agua .price{font-size:1.25rem}.agua .info{padding:11px}
   .agua .add{width:40px;height:40px}
 }
-/* VITRINA: un plato en grande a la vez; el fondo cambia con cada plato */
-#carta{padding-top:0;scroll-margin-top:-11px}
-.vit{--fondo:var(--verde);--letra:var(--papel);--fuerte:var(--maiz);position:relative;isolation:isolate;overflow:hidden;background:var(--fondo);color:var(--letra);transition:background-color .55s ease,color .4s;touch-action:pan-y;margin-bottom:clamp(44px,6vw,80px)}
-.vit.maiz{--fondo:var(--maiz);--letra:var(--tinta);--fuerte:var(--chile)}
-.vit.rojo{--fondo:var(--chile)}
-.vit.morado{--fondo:var(--morado)}
-.vit .wrap{position:relative;height:clamp(560px,calc(100svh - 73px),780px);display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:center;padding-bottom:104px}
-.vlado{position:relative;z-index:3}
-#carta .vlado h2{font-size:clamp(2.6rem,5.4vw,5rem);line-height:.95;color:var(--fuerte);text-wrap:balance;margin:0}
-.vlado p{margin:18px 0 0;font-size:1.2rem;line-height:1.42;max-width:34ch}
-.vcompra{display:flex;align-items:center;gap:22px;margin-top:26px}
-.vlado .price{font-size:clamp(2rem,3vw,2.7rem);color:inherit}
-.vlado .precio s{color:inherit;opacity:.8}
-.vit .btn.p{background:var(--fuerte);color:var(--tinta);font-size:1.12rem;padding:14px 26px}
-.vit.maiz .btn.p{color:var(--papel)}
-.vit .btn.p:hover{filter:brightness(1.08);background:var(--fuerte)}
-.vlado.sale>*{opacity:0;transform:translateX(-26px);transition:opacity .18s,transform .18s}
-.vlado>*{transition:opacity .42s .12s,transform .5s cubic-bezier(.2,.8,.3,1) .12s}
-/* nombre gigante detrás del plato */
-.vgig{position:absolute;z-index:-1;left:0;right:0;top:44%;transform:translateY(-50%);font-family:var(--f-display);font-size:clamp(9rem,27vw,25rem);line-height:.8;white-space:nowrap;text-align:center;opacity:.13;pointer-events:none;user-select:none}
-.vmesa{position:relative;height:100%;min-height:0}
-.vplato{position:absolute;inset:7% 2% 3%;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;transition:transform .62s cubic-bezier(.2,.8,.25,1),opacity .4s}
-.vplato img{max-width:min(100%,640px);max-height:100%;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 26px 22px rgba(20,8,4,.45))}
-.vplato.der{transform:translateX(70%) rotate(16deg) scale(.7);opacity:0}
-.vplato.izq{transform:translateX(-70%) rotate(-16deg) scale(.7);opacity:0}
-/* ingredientes sueltos */
-.ving{position:absolute;z-index:2;left:var(--x);top:var(--y);width:var(--t);transition:transform .7s cubic-bezier(.2,.8,.25,1),opacity .45s;transform:rotate(var(--r));pointer-events:none}
-.ving.atras{z-index:-1}
-.ving.fuera{transform:translate(var(--dx),var(--dy)) rotate(calc(var(--r) + 130deg)) scale(.5);opacity:0}
-.ving img{display:block;width:100%;height:auto;filter:drop-shadow(0 14px 12px rgba(20,8,4,.4))}
-.ving.atras img{filter:blur(3px) drop-shadow(0 10px 10px rgba(20,8,4,.3))}
-.vit.viva .ving img{animation:flota 6s ease-in-out infinite alternate}
-.vit.viva .ving:nth-child(odd) img{animation-duration:7.5s;animation-direction:alternate-reverse}
-@keyframes flota{from{transform:translateY(-9px) rotate(-5deg)}to{transform:translateY(9px) rotate(6deg)}}
-/* miniaturas */
-.vminis{position:absolute;z-index:4;left:0;right:0;bottom:22px;display:flex;justify-content:center;align-items:center;gap:10px}
-.vminis button{flex:none;border:0;cursor:pointer;border-radius:50%;padding:0}
-.vmini{width:60px;height:60px;background:rgba(255,248,230,.2);transition:transform .25s,background-color .25s}
-.vit.maiz .vmini{background:rgba(44,19,11,.14)}
-.vmini img{display:block;width:100%;height:100%;object-fit:contain;padding:7px}
-.vmini:hover{transform:translateY(-3px)}
-.vmini.on{background:var(--papel)!important;transform:scale(1.2);margin-inline:7px}
-.vfl{width:46px;height:46px;background:none;color:inherit;font-size:1.7rem;line-height:1;font-family:var(--f-display)}
-.vfl:hover{background:rgba(255,248,230,.18)}
-.vit :focus-visible{outline-color:var(--fuerte)}
-@media (max-width:860px){
-  .vit .wrap{height:auto;min-height:0;display:flex;flex-direction:column;align-items:stretch;padding-top:14px;padding-bottom:98px}
-  .vmesa{order:-1;height:clamp(290px,43svh,400px)}
-  .vplato{inset:5% 0 5%}
-  .vgig{top:180px;font-size:38vw}
-  .vlado{min-height:258px}
-  #carta .vlado h2{font-size:clamp(2.1rem,9.4vw,3rem)}
-  .vlado p{margin-top:10px;font-size:1.08rem;max-width:none;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
-  .vcompra{margin-top:16px;justify-content:space-between}
-  .vminis{gap:8px;bottom:18px;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;padding:12px 20px}
-  .vminis::-webkit-scrollbar{display:none}
-  .vmini{width:52px;height:52px}.vfl{display:none}
-}
-@media (max-height:640px) and (min-width:861px){.vlado p{font-size:1.05rem;margin-top:10px}.vcompra{margin-top:14px}}
 /* ficha del plato */
 html:has(#ficha[open]){overflow:hidden}
 #ficha{border:0;padding:0;margin:auto;width:min(940px,calc(100vw - 40px));max-width:none;max-height:calc(100dvh - 40px);border-radius:14px;background:var(--papel);color:var(--tinta);overflow:hidden}
@@ -738,7 +724,7 @@ var D={
 "Precios en dólares. Entregamos a domicilio dentro de Quito.":"Prices in US dollars. We deliver within Quito.","Haz tu pedido":"Order now",
 "¿Qué tal te fue?":"How was it?","Cuéntalo en Google con una foto de tu plato. Cada reseña nos ayuda.":"Tell us on Google with a photo of your dish. Every review helps us.",
 "También puedes reseñar tu mesa tocándola en el recorrido 3D.":"You can also review your table by tapping it in the 3D tour.","Teléfono":"Phone","Teléfono (WhatsApp)":"Phone (WhatsApp)","Reservar una mesa":"Book a table","Reservar esta mesa":"Book this table","Mesa que esté libre":"Any free table","El local":"The restaurant","Te guardamos la mejor mesa libre para tu grupo.":"We'll hold the best free table for your group.","Se guarda tu reserva y se abre WhatsApp con el mensaje listo para el local. Te confirmamos por ahí.":"Your booking is saved and WhatsApp opens with a message ready for us. We'll confirm there.","¿Para cuándo?":"When?","Enviar pedido":"Send order","Antojitos":"Snacks","Tu pedido llega directo a la cocina. Te llamamos para confirmar el envío. Pagas al recibir.":"Your order goes straight to the kitchen. We'll call to confirm delivery. Pay when it arrives.","¡Va! Dime cuántos son y a qué hora, y te guardamos mesa.":"Tell us how many you are and when, and we'll hold a table.",
-"Abiertos desde 2018":"Open since 2018","Dos hombres con chaqueta de La Taquería, abrazados, en el nicho iluminado del local":"Two men in La Taquería jackets, arm in arm, in the restaurant's lit wall niche","Secciones de la carta":"Menu sections","Chelas":"Beers","Esquites":"Esquites","Sabor":"Flavor","Guisado":"Stew","Relleno":"Filling","Salsa":"Sauce","Platos en grande":"Featured dishes","Plato anterior":"Previous dish","Plato siguiente":"Next dish","Elige una opción":"Choose an option","Don Pico te recomienda esto.":"Don Pico recommends this one.",
+"Abiertos desde 2018":"Open since 2018","Dos hombres con chaqueta de La Taquería, abrazados, en el nicho iluminado del local":"Two men in La Taquería jackets, arm in arm, in the restaurant's lit wall niche","Secciones de la carta":"Menu sections","Chelas":"Beers","Esquites":"Esquites","Sabor":"Flavor","Guisado":"Stew","Relleno":"Filling","Salsa":"Sauce","Molcajete de guacamole":"Guacamole molcajete","Plato anterior":"Previous dish","Plato siguiente":"Next dish","Elige una opción":"Choose an option","Don Pico te recomienda esto.":"Don Pico recommends this one.",
 "Cerrado ahora, abrimos hoy a las 12:00":"Closed now, open today at 12:00","Cerrado ahora, abrimos mañana a las 12:00":"Closed now, open tomorrow at 12:00",
 "Cochinita, Tinga de res, Tinga de pollo, Chicharrón, Bistec, Campechano, Chorizo, Al pastor, Tripa, Vegetariana":"Cochinita, beef tinga, chicken tinga, chicharrón, steak, campechano, chorizo, al pastor, tripe, veggie","Solo entregas a domicilio dentro de Quito":"Home delivery only, within Quito","Usar mi ubicación (obligatorio)":"Use my location (required)","Necesitamos tu ubicación para confirmar que estás en Quito.":"We need your location to confirm you are in Quito.","Sector":"Neighborhood","Tipo de lugar":"Type of place","Elige…":"Choose…","Casa":"House","Departamento":"Apartment","Oficina":"Office","Calle principal":"Main street","Calle secundaria":"Cross street","Número, piso o referencia (opcional)":"Number, floor or landmark (optional)","Ej. La Carolina, Cumbayá, Quitumbe":"e.g. La Carolina, Cumbayá, Quitumbe","Ej. Av. Amazonas":"e.g. Av. Amazonas","Ej. Naciones Unidas":"e.g. Naciones Unidas","Ej. N36-12, edificio azul, piso 3":"e.g. N36-12, blue building, 3rd floor","✓ Ubicación guardada dentro de Quito. Si cambiaste de lugar, tócala otra vez.":"✓ Saved location in Quito. If you moved, tap it again.","Buscando tu ubicación…":"Finding your location…","Estás fuera de Quito. Por ahora solo entregamos dentro de Quito.":"You are outside Quito. For now we only deliver within Quito.","✓ Ubicación confirmada dentro de Quito.":"✓ Location confirmed within Quito.","No pudimos ver tu ubicación. Activa el permiso de ubicación y vuelve a tocar el botón.":"We could not get your location. Allow location access and tap the button again.","Tu navegador no comparte ubicación. Escríbenos por WhatsApp para tu pedido.":"Your browser does not share location. Message us on WhatsApp to order.","Toca «Usar mi ubicación»: solo entregamos dentro de Quito":"Tap “Use my location”: we only deliver within Quito","Escribe tu sector":"Enter your neighborhood","Elige si es casa, departamento u oficina":"Choose house, apartment or office","Escribe la calle principal":"Enter the main street","Escribe la calle secundaria":"Enter the cross street","Por ahora los pedidos por la página son solo a domicilio. En el local, pídele al mesero.":"For now, web orders are delivery only. At the restaurant, ask your server.","Miércoles":"Wednesdays","Tacos a $1,25 todo el día":"$1.25 tacos all day","Viernes desde las 5 PM":"Fridays from 5 PM","Tacos a $1,25 y cocteles 3x2":"$1.25 tacos and 3-for-2 cocktails","Fines de semana":"Weekends","Torta mojada de chocolate":"Chocolate drenched cake","Pagos":"Payment","Deuna y efectivo":"Deuna and cash","Promos de la semana":"This week's deals"
 };
@@ -808,16 +794,20 @@ if(document.body)start();else document.addEventListener("DOMContentLoaded",start
   </div>
 </nav>
 
-<header class="hero" id="inicio">
+<header class="hero maiz" id="inicio">
+  <div class="vgig" id="vgig" aria-hidden="true"></div>
   <div class="wrap">
     <h1>La Taquería <span>El Pico de Gallo</span></h1>
+    <div class="vver">
+      <div class="vmesa" id="vmesa"></div>
+      <div class="vpie"><p class="vnom" id="vnom"></p><div class="vminis" id="vminis"></div></div>
+    </div>
     <div class="datos">
       <p><span class="abierto" id="abierto"></span><br>Av. Tomás de Berlanga E10-39 y París, Quito</p>
       <a class="btn p" id="heroWa" href="#carta">Haz tu pedido</a>
       <a class="btn s" href="#local">Recorre el local en 3D</a>
     </div>
   </div>
-  <img class="fila" src="fotos/tacos.webp" width="1247" height="416" alt="Cuatro tacos servidos con cebolla, cilantro y limón">
 </header>
 <div class="zig"></div>
 <div class="promos" aria-label="Promos de la semana">
@@ -894,14 +884,6 @@ if(document.body)start();else document.addEventListener("DOMContentLoaded",start
 </section>
 
 <section id="carta">
-  <div class="vit" id="vit" role="region" aria-label="Platos en grande">
-    <div class="vgig" id="vgig" aria-hidden="true"></div>
-    <div class="wrap">
-      <div class="vlado" id="vlado" aria-live="polite"></div>
-      <div class="vmesa" id="vmesa"></div>
-    </div>
-    <div class="vminis" id="vminis"></div>
-  </div>
   <div class="wrap">
     <div class="sechead">
       <div>
@@ -1052,6 +1034,48 @@ function pintarHoy(){var q=new Date(Date.now()-5*36e5),dia=q.getUTCDay(),h=q.get
   a.textContent=ab?"Abierto ahora, hasta las "+cierra+":00":h<12?"Cerrado ahora, abrimos hoy a las 12:00":"Cerrado ahora, abrimos mañana a las 12:00";a.classList.toggle("no",!ab);
   document.querySelectorAll(".promo[data-dias]").forEach(function(p){p.classList.toggle("hoy",p.dataset.dias.split(" ").indexOf(String(dia))>=0)})}
 pintarHoy();setInterval(pintarHoy,60000);
+
+/* ---------- PORTADA: platos en grande, solo para verlos ---------- */
+/* fotos de ingredientes: Unsplash, licencia libre */
+var ING={aguacate:"fotos/ing-aguacate.webp",cebolla:"fotos/ing-cebolla.webp",chile:"fotos/ing-chile.webp",cilantro:"fotos/ing-cilantro.webp",limon:"fotos/ing-limon.webp",tomate:"fotos/ing-tomate.webp"};
+/* nombre, foto, fondo, palabra gigante, ancho, ingredientes [foto, x%, y%, tamaño%, giro, atrás] */
+var VIT=[
+  ["Tacos","fotos/tacos.webp","maiz","Tacos",1,[["limon",4,10,15,-10],["cilantro",80,4,17,24],["cebolla",82,72,15,14],["chile",4,80,24,-12],["tomate",46,2,12,0]]],
+  ["Tacos de birria","../img/birria.webp","verde","Birria",0,[["cebolla",1,62,17,-18],["limon",84,6,15,12],["cilantro",10,0,17,-30],["chile",74,86,25,-14],["limon",58,-3,8,40,1]]],
+  ["Molcajete de guacamole","../img/guacamole.webp","rojo","Guacamole",0,[["aguacate",0,8,19,-24],["tomate",84,10,14,10],["cebolla",83,66,16,20],["cilantro",3,66,17,30],["limon",64,-3,9,0,1]]]
+];
+(function(){
+  var V=$("#inicio"),mesa=$("#vmesa"),gig=$("#vgig"),nom=$("#vnom"),minis=$("#vminis"),act=-1,plato=null,x0=null,y0=null,
+    solo=!matchMedia("(prefers-reduced-motion:reduce)").matches,encima=false;
+  function img(v,alt){var f=el("img");f.src=v[1];f.alt=alt;return f}
+  function boton(txt,n,d){var b=el("button","vfl",txt);b.type="button";b.setAttribute("aria-label",n);b.onclick=function(){solo=false;ir(act+d,d)};minis.appendChild(b)}
+  function ir(n,d){
+    n=(n+VIT.length)%VIT.length;if(n===act)return;d=d||(n>act?1:-1);var v=VIT[n],primera=act<0,viejo=plato;act=n;
+    V.classList.remove("maiz","verde","rojo");V.classList.add(v[2]);
+    if(viejo){viejo.classList.add(d>0?"izq":"der");setTimeout(function(){viejo.remove()},760)}
+    mesa.querySelectorAll(".ving").forEach(function(i){i.classList.add("fuera");setTimeout(function(){i.remove()},800)});
+    plato=el("div","vplato"+(v[4]?" ancho":"")+(primera?"":d>0?" der":" izq"));plato.appendChild(img(v,v[0]));mesa.appendChild(plato);
+    var nuevos=v[5].map(function(g){var i=el("div","ving"+(g[5]?" atras":"")+(primera?"":" fuera")),f=el("img");f.src=ING[g[0]];f.alt="";
+      i.style.cssText="--x:"+g[1]+"%;--y:"+g[2]+"%;--t:"+g[3]+"%;--r:"+g[4]+"deg;--dx:"+(g[1]<45?-90:90)+"px;--dy:"+(g[2]<45?-90:90)+"px";i.appendChild(f);mesa.appendChild(i);return i});
+    void mesa.offsetWidth;plato.classList.remove("der","izq");nuevos.forEach(function(i){i.classList.remove("fuera")});
+    gig.textContent=v[3];nom.textContent=v[0];
+    minis.querySelectorAll(".vmini").forEach(function(b,i){b.classList.toggle("on",i===n);b.setAttribute("aria-pressed",i===n)});
+  }
+  boton("‹","Plato anterior",-1);
+  VIT.forEach(function(v,i){var b=el("button","vmini");b.type="button";b.setAttribute("aria-label","Ver "+v[0]);b.appendChild(img(v,""));b.onclick=function(){solo=false;ir(i)};minis.appendChild(b)});
+  boton("›","Plato siguiente",1);
+  /* deslizar con el dedo */
+  V.addEventListener("pointerdown",function(e){if(e.target.closest("a,button"))return;x0=e.clientX;y0=e.clientY});
+  V.addEventListener("pointerup",function(e){if(x0===null)return;var dx=e.clientX-x0,dy=e.clientY-y0;x0=null;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.4){solo=false;ir(act+(dx<0?1:-1),dx<0?1:-1)}});
+  V.addEventListener("pointercancel",function(){x0=null});
+  V.addEventListener("dragstart",function(e){e.preventDefault()});
+  V.addEventListener("pointerenter",function(e){encima=e.pointerType==="mouse"});
+  V.addEventListener("pointerleave",function(){encima=false});
+  /* flota y cambia solo mientras se ve; al tocar algo se queda quieto */
+  if("IntersectionObserver" in window)new IntersectionObserver(function(es){V.classList.toggle("viva",es[0].isIntersecting)}).observe(V);
+  setInterval(function(){if(solo&&!encima&&!document.hidden&&V.classList.contains("viva")&&!document.documentElement.classList.contains("intro")&&!V.contains(document.activeElement))ir(act+1,1)},5500);
+  ir(0);
+})();
 
 /* ---------- MENU ---------- */
 var SABORES=["Cochinita","Tinga de res","Tinga de pollo","Chicharrón","Bistec","Campechano","Chorizo","Al pastor","Tripa","Vegetariana"];
@@ -1209,58 +1233,6 @@ $("#antojo").onclick=function(){
   abrirFicha(it,FONDO[c.id]||"verde",PICO_LINES[Math.floor(Math.random()*PICO_LINES.length)]);
 };
 
-/* fotos de ingredientes: Unsplash, licencia libre */
-var ING={"aguacate":"fotos/ing-aguacate.webp","cebolla":"fotos/ing-cebolla.webp","chile":"fotos/ing-chile.webp","chile-abierto":"fotos/ing-chile-abierto.webp","cilantro":"fotos/ing-cilantro.webp","limon":"fotos/ing-limon.webp","rabano":"fotos/ing-rabano.webp","tomate":"fotos/ing-tomate.webp"},precioVitrina;
-/* ---------- VITRINA: plato en grande ---------- */
-/* nombre en la carta, fondo, palabra gigante, ingredientes [foto, x%, y%, tamaño%, giro, atrás] */
-var VIT=[
-  ["Tacos de birria","verde","Birria",[["cebolla",2,58,17,-18],["limon",83,8,15,12],["cilantro",12,2,17,-30],["chile",74,82,25,-14],["limon",60,-3,8,40,1]]],
-  ["Molcajete de guacamole con chicharrón","maiz","Guacamole",[["aguacate",1,8,18,-24],["tomate",84,12,14,10],["cebolla",82,66,16,20],["cilantro",4,66,17,30],["limon",66,-3,9,0,1]]],
-  ["Orden de 3 tacos","rojo","Tacos",[["limon",3,12,15,-10],["cilantro",80,3,18,24],["cebolla",80,70,15,14],["tomate",10,76,13,0],["aguacate",50,-2,10,30,1]]],
-  ["Sopa Azteca","morado","Sopa",[["aguacate",0,58,18,-30],["chile",74,8,26,-32],["cilantro",3,4,17,-14],["tomate",84,68,14,0],["limon",56,-3,8,0,1]]],
-  ["Pozole rojo","verde","Pozole",[["rabano",2,10,14,0],["rabano",84,60,12,20],["chile",74,6,26,24],["limon",6,72,14,10],["cebolla",54,-4,9,20,1]]],
-  ["Chilaquiles","rojo","Chilaquiles",[["chile-abierto",-2,14,26,-30],["cebolla",84,10,16,18],["cilantro",80,66,18,40],["tomate",4,70,14,0],["limon",60,-3,8,0,1]]],
-  ["Michelada","maiz","Michelada",[["limon",14,12,17,-14],["chile",68,62,27,-34],["limon",74,14,12,30],["tomate",16,66,13,0],["chile-abierto",44,-2,15,12,1]]],
-  ["Burrito (500 g)","verde","Burrito",[["tomate",2,10,15,0],["aguacate",83,60,17,26],["cilantro",80,2,17,20],["chile",0,76,25,14],["cebolla",54,-4,9,10,1]]],
-  ["Bandeja completa","rojo","Bandeja",[["aguacate",1,4,16,-20],["limon",85,8,14,12],["chile",74,82,25,-10],["cilantro",3,70,17,24],["tomate",58,-4,9,0,1]]]
-];
-(function(){
-  var V=$("#vit"),lado=$("#vlado"),mesa=$("#vmesa"),gig=$("#vgig"),minis=$("#vminis"),act=-1,plato=null,x0=null,y0=null,t;
-  function img(it){var i=foto(it,"").querySelector("img");i.loading="eager";return i}
-  function boton(txt,nom,d){var b=el("button","vfl",txt);b.type="button";b.setAttribute("aria-label",nom);b.onclick=function(){ir(act+d,d)};minis.appendChild(b)}
-  function escribe(it){lado.textContent="";lado.appendChild(el("h2",null,it.n));if(it.d||it.opt)lado.appendChild(el("p",null,it.d||it.opt.join(", ")));
-    var c=el("div","vcompra"),b=el("button","btn p","Agregar");b.type="button";c.appendChild(precio(it));
-    b.onclick=function(){if(it.opt)abrirFicha(it,VIT[act][1]==="rojo"?"rojo":"verde");else addToCart(it,"")};c.appendChild(b);lado.appendChild(c)}
-  function ir(n,d){
-    n=(n+VIT.length)%VIT.length;if(n===act)return;d=d||(n>act?1:-1);var v=VIT[n],it=PLATOS[v[0]],primera=act<0,viejo=plato;act=n;
-    V.className="vit "+v[1]+(V.classList.contains("viva")?" viva":"");
-    /* sale el plato anterior con sus ingredientes */
-    if(viejo){viejo.classList.add(d>0?"izq":"der");setTimeout(function(){viejo.remove()},650)}
-    mesa.querySelectorAll(".ving").forEach(function(i){i.classList.add("fuera");setTimeout(function(){i.remove()},700)});
-    plato=el("div","vplato"+(primera?"":d>0?" der":" izq"));plato.appendChild(img(it));mesa.appendChild(plato);
-    var nuevos=v[3].map(function(g){var i=el("div","ving"+(g[5]?" atras":"")+(primera?"":" fuera")),f=el("img");f.src=ING[g[0]];f.alt="";
-      i.style.cssText="--x:"+g[1]+"%;--y:"+g[2]+"%;--t:"+g[3]+"%;--r:"+g[4]+"deg;--dx:"+(g[1]<45?-90:90)+"px;--dy:"+(g[2]<45?-90:90)+"px";i.appendChild(f);mesa.appendChild(i);return i});
-    void mesa.offsetWidth;plato.classList.remove("der","izq");nuevos.forEach(function(i){i.classList.remove("fuera")});
-    gig.textContent=v[2];
-    if(primera)escribe(it);else{lado.classList.add("sale");clearTimeout(t);t=setTimeout(function(){escribe(it);lado.classList.add("sale");void lado.offsetWidth;lado.classList.remove("sale")},190)}
-    minis.querySelectorAll(".vmini").forEach(function(b,i){var on=i===n;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on);
-      if(on&&!primera&&minis.scrollWidth>minis.clientWidth)minis.scrollTo({left:b.offsetLeft-minis.clientWidth/2+30,behavior:"smooth"})});
-  }
-  boton("‹","Plato anterior",-1);
-  VIT.forEach(function(v,i){var b=el("button","vmini"),f=img(PLATOS[v[0]]);f.alt="";b.type="button";b.setAttribute("aria-label","Ver "+v[0]);b.appendChild(f);b.onclick=function(){ir(i)};minis.appendChild(b)});
-  boton("›","Plato siguiente",1);
-  /* deslizar con el dedo */
-  V.addEventListener("pointerdown",function(e){if(e.target.closest("button"))return;x0=e.clientX;y0=e.clientY});
-  V.addEventListener("pointerup",function(e){if(x0===null)return;var dx=e.clientX-x0,dy=e.clientY-y0;x0=null;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.4)ir(act+(dx<0?1:-1),dx<0?1:-1)});
-  V.addEventListener("pointercancel",function(){x0=null});
-  V.addEventListener("dragstart",function(e){e.preventDefault()});
-  V.addEventListener("keydown",function(e){if(e.key==="ArrowRight")ir(act+1,1);else if(e.key==="ArrowLeft")ir(act-1,-1)});
-  /* los ingredientes flotan solo mientras se ven */
-  if("IntersectionObserver" in window)new IntersectionObserver(function(es){V.classList.toggle("viva",es[0].isIntersecting)}).observe(V);
-  ir(0);
-  precioVitrina=function(){escribe(PLATOS[VIT[act][0]])};
-})();
-
 /* ---------- CART ---------- */
 function addToCart(it,opt,n){
   var key=it.n+"|"+opt,f=cart.find(function(c){return c.k===key});n=n||1;
@@ -1268,7 +1240,7 @@ function addToCart(it,opt,n){
   saveCart();toast(it.n+(opt?" ("+opt+")":"")+" agregado");
 }
 function preciosAlDia(){cart.forEach(function(c){if(PLATOS[c.n])c.p=PLATOS[c.n].p})}
-var eraMiercoles=esMiercoles();setInterval(function(){if(eraMiercoles!==esMiercoles()){eraMiercoles=esMiercoles();renderMenu();precioVitrina();renderCart()}},60000);
+var eraMiercoles=esMiercoles();setInterval(function(){if(eraMiercoles!==esMiercoles()){eraMiercoles=esMiercoles();renderMenu();renderCart()}},60000);
 function saveCart(){lsSet("lt_cart",cart);renderCart()}
 function renderCart(){
   preciosAlDia();
