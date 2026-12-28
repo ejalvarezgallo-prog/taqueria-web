@@ -5,6 +5,7 @@
 -- Cómo correrlo: Supabase > SQL Editor > New query > pegar TODO > Run.
 -- Se puede correr varias veces sin dañar nada (no borra datos).
 -- No cambia nada para los clientes ni para la cocina.
+-- IMPORTANTE: después de este archivo corre siempre puesta-a-punto.sql.
 -- ============================================================
 
 
@@ -32,9 +33,12 @@ begin
     on conflict (email) do update set rol = 'admin';
   -- Nadie más queda como dueño (por si antes la cocina quedó como admin).
   update public.personal set rol = 'cajero' where rol = 'admin' and email <> dueno;
-  insert into public.personal (email, rol)
-    select lower(email), 'cajero' from auth.users where email is not null
-    on conflict (email) do nothing;
+  -- Solo la primera vez: después, a cada persona nueva la agregas tú (así nadie entra por crearse una cuenta).
+  if (select count(*) from public.personal) <= 1 then
+    insert into public.personal (email, rol)
+      select lower(email), 'cajero' from auth.users where email is not null
+      on conflict (email) do nothing;
+  end if;
 end $$;
 
 create or replace function public.es_personal() returns boolean

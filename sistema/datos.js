@@ -34,7 +34,7 @@ function Supa(sb) {
       const s = await this.sesion();
       email = (s && s.user && s.user.email || "").toLowerCase();
       const { data, error } = await sb.from("personal").select("email,nombre,rol").eq("email", email).maybeSingle();
-      if (error) { const e = new Error("sin_tablas"); e.raw = error; throw e; }
+      if (error) { const e = new Error(/fetch|network|load failed/i.test(error.message || "") ? "sin_red" : "sin_tablas"); e.raw = error; throw e; }
       if (!data) throw new Error("sin_permiso");
       rol = data.rol;
       return { email, nombre: data.nombre, rol };
@@ -83,6 +83,8 @@ function Supa(sb) {
     async cobrar(id, c) {
       return ok(await sb.rpc("cobrar_venta", { vid: id, p_metodo: c.metodo, p_recibido: c.recibido ?? null, p_cliente: c.cliente || {} }));
     },
+    async cobrarMesa(ids, c) { ok(await sb.rpc("cobrar_mesa", { vids: ids, p_metodo: c.metodo, p_recibido: c.recibido ?? null, p_cliente: c.cliente || {} })); },
+    async envio(id, monto) { return ok(await sb.rpc("poner_envio", { vid: id, p_monto: monto })); },
     async anular(id, motivo) { ok(await sb.rpc("anular_venta", { vid: id, p_motivo: motivo })); },
 
     // ---- caja ----
@@ -112,7 +114,7 @@ function Supa(sb) {
     async gastosEmpleado(eid) { return ok(await sb.from("gastos").select("*").eq("empleado_id", eid).order("fecha", { ascending: false }).limit(200)); },
     async guardarGasto(g) {
       const f = { fecha: g.fecha, categoria: g.categoria, concepto: g.concepto || "", monto: g.monto, metodo: g.metodo, proveedor: g.proveedor || "", empleado_id: g.empleado_id || null, usuario: email };
-      if (!g.id) f.caja_id = g.caja_id || null;
+      if (!g.id || g.metodo !== "efectivo") f.caja_id = g.caja_id || null; // si ya no fue en efectivo, no salió de la caja
       return g.id ? ok(await sb.from("gastos").update(f).eq("id", g.id).select().single())
                   : ok(await sb.from("gastos").insert(f).select().single());
     },
@@ -333,7 +335,7 @@ function Demo() {
     async ventasDesde(d) { return cp(s.ventas.filter(v => new Date(v.creado) >= d).reverse().slice(0, 300)); },
     async ventasRango(a, b) { return cp(s.ventas.filter(v => { const t = new Date(v.creado); return t >= a && t < b; })); },
     async crearPedido(tipo, mesa, nombre, items, extra) {
-      const it = items.map(x => { const p = s.productos.find(y => y.nombre === x.n); return { n: x.n, o: x.o || "", nt: x.nt || "", q: x.q, p: p ? p.precio : x.p }; });
+      const it = items.map(x => { const p = s.productos.find(y => y.nombre === x.n); return { n: x.n, o: x.o || "", nt: x.nt || "", q: x.q, p: p ? PICO.precioHoy(p.nombre, p.precio) : x.p }; });
       const v = nueva("local", tipo, mesa, nombre, it, false); v.usuario = "prueba@pico";
       const x = extra || {}; v.telefono = x.telefono || ""; v.direccion = x.direccion || ""; v.hora = x.hora || "";
       save(); return v.id;
@@ -343,6 +345,15 @@ function Demo() {
       const v = s.ventas.find(x => x.id === vid); if (!v || v.pagado) throw new Error("ya_cobrada");
       Object.assign(v, { metodo: c.metodo, recibido: c.recibido ?? null, cliente: c.cliente || {}, pagado: true, pagado_en: now(), caja_id: caja.id, usuario: "prueba@pico" });
       save(); return cp(v);
+    },
+    async cobrarMesa(ids, c) {
+      let queda = c.recibido; const n = ids.length;
+      for (let i = 0; i < n; i++) { const t = +s.ventas.find(x => x.id === ids[i]).total; await this.cobrar(ids[i], { ...c, recibido: c.recibido == null ? null : i === n - 1 ? r2(queda) : t }); queda -= t; }
+    },
+    async envio(vid, monto) {
+      const v = s.ventas.find(x => x.id === vid && !x.pagado && !x.anulada); if (!v) throw new Error("ya_cobrada");
+      v.items = v.items.filter(i => i.n !== "Envío"); if (monto > 0) v.items.push({ n: "Envío", o: "", nt: "", q: 1, p: monto });
+      v.total = totalItems(v.items); save(); return cp(v);
     },
     async anular(vid, motivo) { const v = s.ventas.find(x => x.id === vid); if (!v) return; v.anulada = true; v.motivo = motivo || "Anulada"; v.estado = "cancelado"; devolver(v); save(); },
 
@@ -362,7 +373,7 @@ function Demo() {
     async gastosRango(a, b) { const x = dia(a), y = dia(b); return cp(s.gastos.filter(g => g.fecha >= x && g.fecha < y)).sort((p, q) => q.fecha.localeCompare(p.fecha) || q.id - p.id); },
     async gastosEmpleado(eid) { return cp(s.gastos.filter(g => g.empleado_id === eid)).sort((p, q) => q.fecha.localeCompare(p.fecha) || q.id - p.id); },
     async guardarGasto(g) {
-      if (g.id) { const x = s.gastos.find(y => y.id === g.id); if (x) Object.assign(x, { fecha: g.fecha, categoria: g.categoria, concepto: g.concepto || "", monto: g.monto, metodo: g.metodo, proveedor: g.proveedor || "", empleado_id: g.empleado_id || null }); }
+      if (g.id) { const x = s.gastos.find(y => y.id === g.id); if (x) Object.assign(x, { fecha: g.fecha, categoria: g.categoria, concepto: g.concepto || "", monto: g.monto, metodo: g.metodo, proveedor: g.proveedor || "", empleado_id: g.empleado_id || null }); if (x && g.metodo !== "efectivo") x.caja_id = null; }
       else s.gastos.push({ id: id(), fecha: g.fecha, categoria: g.categoria, concepto: g.concepto || "", monto: g.monto, metodo: g.metodo, proveedor: g.proveedor || "", empleado_id: g.empleado_id || null, caja_id: g.caja_id || null, usuario: "prueba@pico", creado: now() });
       save();
     },

@@ -37,6 +37,7 @@ header h1{font-size:24px}
 .col{background:var(--panel);border-radius:16px;padding:10px;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
 .col h2{font-size:20px;display:flex;justify-content:space-between;align-items:center;padding:4px 6px;position:sticky;top:-10px;background:var(--panel);z-index:1}
 .col h2 span{font:700 15px "Work Sans";background:#fbefe022;border-radius:999px;padding:2px 10px}
+.col>div{display:flex;flex-direction:column;gap:10px}
 .tk{background:var(--paper);color:var(--brown);border-radius:14px;padding:12px;border-top:8px solid var(--red)}
 .tk.new{animation:flash 1.2s 3}
 @keyframes flash{50%{box-shadow:0 0 0 5px var(--yel)}}
@@ -103,7 +104,8 @@ header h1{font-size:24px}
 </main>
 
 <script src="config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="../lib/supabase.min.js"></script>
+<script src="../lib/comun.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -112,8 +114,8 @@ const ACT=["nuevo","preparando","listo"];
 const NEXT={nuevo:["preparando","Empezar a preparar"],preparando:["listo","Marcar listo"],listo:["entregado","Entregado en mesa"]};
 const PREV={preparando:"nuevo",listo:"preparando"};
 const cfg=window.PICO_CONFIG||{};
-const live=!!(cfg.supabaseUrl&&cfg.supabaseAnonKey&&window.supabase)&&!/[?&]demo\b/.test(location.search);
-const sb=live?window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey):null;
+const live=!!(cfg.supabaseUrl&&cfg.supabaseAnonKey)&&!/[?&]demo\b/.test(location.search);
+const sb=live&&window.supabase?window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey):null;
 let tickets=[],fresh=new Set(),sound=false,actx=null,chan=null,poll=null;
 
 function status(txt,cls){$("#stt").textContent=txt;$("#st").className="st "+(cls||"")}
@@ -130,7 +132,7 @@ function draw(){
       const late=min>=15&&st!=="listo";
       const fuera=x.tipo==="llevar"||x.tipo==="domicilio";
       const head=fuera?`<span class="m tag ${x.tipo}">${x.tipo==="llevar"?"PARA LLEVAR":"A DOMICILIO"}</span>`:`<span class="m">Mesa ${esc(x.mesa||"?")}</span>`;
-      const info=fuera?`<div class="cli">${x.nombre?`<b>${esc(x.nombre)}</b>`:""}${x.telefono?`<a href="tel:${esc(String(x.telefono).replace(/[^0-9+]/g,""))}">📞 ${esc(x.telefono)}</a>`:""}${x.hora?`<span>🕒 ${esc(x.hora)}</span>`:""}${x.direccion?`<span>📍 ${esc(x.direccion)}</span>`:""}</div>`:(x.nombre?`<div class="nm">${esc(x.nombre)}</div>`:"");
+      const info=fuera?`<div class="cli">${x.nombre?`<b>${esc(x.nombre)}</b>`:""}${x.telefono?`<a href="tel:${esc(String(x.telefono).replace(/[^0-9+]/g,""))}">📞 ${esc(x.telefono)}</a>`:""}${x.hora?`<span>🕒 ${esc(x.hora)}</span>`:""}${x.direccion?`<span>📍 ${esc(PICO.direccion(x.direccion).texto)}${PICO.direccion(x.direccion).mapa?` <a href="${esc(PICO.direccion(x.direccion).mapa)}" target="_blank" rel="noopener">Ver mapa</a>`:""}</span>`:""}</div>`:(x.nombre?`<div class="nm">${esc(x.nombre)}</div>`:"");
       return `<article class="tk ${st}${fresh.has(x.id)?" new":""}"><div class="h">${head}<span class="ago${late?" late":""}">${min<1?"ahora":"hace "+min+" min"}</span></div>${info}<ul>${(Array.isArray(x.items)?x.items:[]).map(i=>`<li><b>${esc(i.q)} ×</b> ${esc(i.n)}${i.o?` · ${esc(i.o)}`:""}${i.nt?`<small>${esc(i.nt)}</small>`:""}</li>`).join("")}</ul><div class="acts">${PREV[st]?`<button type="button" class="back" data-id="${esc(x.id)}" data-to="${PREV[st]}" aria-label="Regresar">↩</button>`:""}<button type="button" class="go" data-id="${esc(x.id)}" data-to="${NEXT[st][0]}">${st==="listo"&&fuera?"Entregado":NEXT[st][1]}</button></div></article>`}).join("")
       :`<div class="empty">${st==="nuevo"?"Sin pedidos nuevos. Aquí caen en cuanto la mesa los manda.":"Nada por aquí."}</div>`;
   });
@@ -165,7 +167,7 @@ function subscribe(){
 async function setEstado(id,to){
   if(!sb&&sis()){const S=sis(),v=S.ventas.find(x=>x.id===id);if(v){v.estado=to;try{localStorage.setItem(SKEY,JSON.stringify(S))}catch(e){}}merge(deSis());return}
   if(!sb){const t=tickets.find(x=>x.id===id);if(t){t.estado=to;tickets=tickets.filter(x=>x.estado!=="entregado"||x===t);draw();saveDemo()}return}
-  const {error}=await sb.from("pedidos").update({estado:to,["t_"+to]:to==="nuevo"?undefined:new Date().toISOString()}).eq("id",id);
+  const {error}=await sb.from("pedidos").update({estado:to,["t_"+to]:to==="nuevo"?undefined:new Date().toISOString()}).eq("id",id).neq("estado","cancelado"); // si la caja la anuló, no revive
   if(error)status("No se pudo guardar el cambio. Intenta otra vez.","bad");else load();
 }
 async function startLive(){
@@ -215,14 +217,23 @@ $("#fake").addEventListener("click",addFake);
 
 // ---------- botones ----------
 document.addEventListener("click",e=>{const b=e.target.closest("[data-to]");if(!b)return;b.disabled=true;setEstado(b.dataset.id,b.dataset.to)});
-$("#snd").addEventListener("click",()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume();sound=!sound;$("#snd").textContent=sound?"🔔 Sonido activado":"🔔 Activar sonido";$("#snd").classList.toggle("on",sound);beep()}catch(e){}});
+function sonido(on){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume();sound=on;$("#snd").textContent=sound?"🔔 Sonido activado":"🔕 Activar sonido";$("#snd").classList.toggle("on",sound);beep()}catch(e){}}
+$("#snd").addEventListener("click",()=>sonido(!sound));
+// el navegador solo deja sonar después de un toque: el primero en cualquier parte lo activa
+document.addEventListener("pointerup",e=>{if(!sound&&!e.target.closest("#snd"))sonido(true)},{once:true});
+// mientras haya pedidos nuevos sin empezar, vuelve a sonar cada 30 segundos
+setInterval(()=>{if(tickets.some(x=>x.estado==="nuevo"&&Date.now()-ts(x)>25000))beep()},30000);
+// la pantalla de la tablet no se apaga
+async function despierta(){try{if(document.visibilityState==="visible"&&navigator.wakeLock)await navigator.wakeLock.request("screen")}catch(e){}}
+document.addEventListener("visibilitychange",()=>{despierta();if(live&&chan&&document.visibilityState==="visible")load()});despierta();
 $("#clr").addEventListener("click",async()=>{
   if(!sb){tickets=tickets.filter(x=>x.estado!=="entregado");saveDemo();draw();status("Listo, limpié los entregados.");return}
   const {error,count}=await sb.from("pedidos").delete({count:"exact"}).eq("estado","entregado");
   status(error?"No se pudo limpiar.":"Listo, limpié "+(count||0)+" pedidos entregados.",error?"bad":"on");
 });
 setInterval(draw,30000);
-if(live)startLive();else startDemo();
+if(live&&!window.supabase){$("#kds").hidden=false;status("No cargó la conexión. Revisa el internet; reintento en 10 segundos.","bad");setTimeout(()=>location.reload(),10000)}
+else if(live)startLive();else startDemo();
 }
 </script>
 </body>
